@@ -10,6 +10,7 @@ import {
 import { SuccessApiResponse } from '../types/successApiResponse';
 import { NormalCard, NormalQueuesResponse } from '../types/normalDeck';
 import { Congratulations } from '../components/common/Congratulations';
+import { MathText, MathHtml } from '../components/common/MathText';
 import styles from './NormalStudyPage.module.css';
 
 enum CardAnswer {
@@ -164,7 +165,7 @@ export default function NormalStudyPage() {
               QUESTION
             </Text>
             <Text size="xl" fw={700} lh={1.5} style={{ whiteSpace: 'pre-wrap' }}>
-              {card.front}
+              <MathText text={card.front} />
             </Text>
 
             <Divider my="xs" />
@@ -174,15 +175,17 @@ export default function NormalStudyPage() {
                 <Text size="xs" fw={700} c="dimmed" style={{ alignSelf: 'flex-start' }}>
                   ANSWER
                 </Text>
-                <Box
-                  style={{
-                    fontSize: 15,
-                    lineHeight: 1.6,
-                    whiteSpace: 'pre-wrap',
-                  }}
-                  dangerouslySetInnerHTML={{ __html: card.back }}
-                  className={styles.cardBackContent}
-                />
+                <Box>
+                  <MathHtml
+                    html={card.back}
+                    style={{
+                      fontSize: 15,
+                      lineHeight: 1.6,
+                      whiteSpace: 'pre-wrap',
+                    }}
+                    className={styles.cardBackContent}
+                  />
+                </Box>
                 <Group justify="center" mt="md" gap="sm">
                   <Tooltip label="Press 1" withArrow>
                     <Button variant="outline" color="red" leftSection={<IconReload size={18} />} onClick={() => handleAnswer(CardAnswer.Again)}>
