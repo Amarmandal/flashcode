@@ -18,7 +18,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { IconAlertCircle, IconCheck, IconX } from '@tabler/icons-react';
 import { QuizWithQuestions } from '../types/quiz';
 import { SuccessApiResponse } from '../types/successApiResponse';
-import { MathText } from '../components/quiz/MathText';
+import { MathText } from '../components/common/MathText';
 
 function shuffleForAttempt<T>(items: T[]): T[] {
   const shuffled = [...items];

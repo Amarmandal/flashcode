@@ -11,6 +11,7 @@ import { NormalDeck, NormalCard, NormalQueuesResponse } from '../types/normalDec
 import { NormalCardForm } from '../components/normal-deck/NormalCardForm';
 import { BulkImportModal } from '../components/normal-deck/BulkImportModal';
 import { StatusCard } from '../components/deck/StatusCard';
+import { MathText } from '../components/common/MathText';
 import { SuccessApiResponse } from '../types/successApiResponse';
 
 export default function NormalDeckDetailPage() {
@@ -166,7 +167,7 @@ export default function NormalDeckDetailPage() {
                 <Paper key={card.id} withBorder p="sm" radius="md">
                   <Group justify="space-between" wrap="nowrap">
                     <Text size="sm" truncate style={{ flex: 1 }}>
-                      {card.front}
+                      <MathText text={card.front} />
                     </Text>
                     <Tooltip label="Delete card">
                       <ActionIcon variant="subtle" color="red" onClick={() => handleDeleteCard(card.id)}>
