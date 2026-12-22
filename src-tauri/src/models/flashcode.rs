@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     database::DatabaseConnection,
-    sm2::{calculate_sm2, Answer},
+    sm2::{calculate_sm2, next_due_date, Answer},
 };
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -277,12 +277,12 @@ impl Flashcode {
                     previous_interval,
                     previous_ease_factor,
                     previous_repetitions,
+                    today().saturating_sub(flashcode.due_date),
                     answer,
                 );
 
                 // Calculate the new values based on the answer
-                let mut due = flashcode.due_date;
-                due += result.interval as u64;
+                let due = next_due_date(today(), result.interval);
 
                 conn.execute(
                     "UPDATE flashcodes SET 
@@ -336,14 +336,9 @@ impl Flashcode {
             |row| row.get(0),
         )?;
 
-        let now = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .expect("Time went backwards");
-        let today = seconds_to_days(now.as_secs());
-
         let review_count = conn.query_row(
-            "SELECT COUNT(*) FROM flashcodes WHERE deck_id = ?1 AND repetitions = 2 AND due_date <= ?2",
-            params![deck_id, today],
+            "SELECT COUNT(*) FROM flashcodes WHERE deck_id = ?1 AND repetitions >= 2 AND due_date <= ?2",
+            params![deck_id, today()],
             |row| row.get(0),
         )?;
 
@@ -351,7 +346,110 @@ impl Flashcode {
     }
 }
 
+// the current day, in the same unit as due_date
+pub fn today() -> u64 {
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .expect("Time went backwards");
+    seconds_to_days(now.as_secs())
+}
+
 // function to convert seconds into days
 pub fn seconds_to_days(seconds: u64) -> u64 {
     seconds / 86400
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::NormalCard;
+
+    /// One card per (repetitions, days until due), in both card tables.
+    fn db_with_cards(cards: &[(u32, i64)]) -> DatabaseConnection {
+        let db = DatabaseConnection::in_memory();
+        let conn = db.get_connection();
+        conn.execute_batch(
+            "INSERT INTO decks (id, name) VALUES (1, 'Code');
+             INSERT INTO normal_decks (id, name) VALUES (1, 'Normal');",
+        )
+        .unwrap();
+        for (repetitions, offset) in cards {
+            let due = today() as i64 + offset;
+            for table in ["flashcodes", "normal_cards"] {
+                conn.execute(
+                    &format!(
+                        "INSERT INTO {table} (front, back, deck_id, repetitions, interval, due_date)
+                         VALUES ('q', 'a', 1, ?1, 6, ?2)"
+                    ),
+                    params![repetitions, due],
+                )
+                .unwrap();
+            }
+        }
+        db
+    }
+
+    #[test]
+    fn deck_list_counts_match_the_study_queue() {
+        // Learning cards count even before their due date; reviews (2+) only once due.
+        let db = db_with_cards(&[(0, 0), (1, 0), (1, 1), (2, -1), (3, -183), (7, 0), (3, 5)]);
+
+        let counts = Flashcode::get_flashcard_count_by_category(&db, 1).unwrap();
+        assert_eq!(counts, (1, 2, 3));
+
+        let (cards, new, learning, review) = Flashcode::get_all_queues_cards(&db, 1).unwrap();
+        assert_eq!((new, learning, review), counts);
+        assert_eq!(cards.len(), 6);
+
+        let normal = NormalCard::get_queues_for_today(&db, 1).unwrap();
+        assert_eq!((normal.new, normal.learning, normal.to_review), counts);
+        assert_eq!(normal.cards.len(), 6);
+    }
+
+    #[test]
+    fn answering_an_overdue_card_schedules_it_in_the_future() {
+        // Interval 6 with the late credit capped at 6 days: (6 + 6 / 2) * 2.5
+        let db = db_with_cards(&[(2, -183)]);
+        Flashcode::update_based_on_answer(&db, "1", Answer::Good).unwrap();
+        NormalCard::update_based_on_answer(&db, 1, Answer::Good).unwrap();
+
+        assert_eq!(Flashcode::get(&db, 1).unwrap().due_date, today() + 23);
+        assert_eq!(
+            NormalCard::get_by_deck_id(&db, 1).unwrap()[0].due_date,
+            today() + 23
+        );
+    }
+
+    #[test]
+    fn a_card_stays_in_learning_until_passed_twice() {
+        let db = db_with_cards(&[(0, 0)]);
+        // Answers the card in both tables and returns the (new, learning, review) counts.
+        let answer = |answer: Answer| {
+            Flashcode::update_based_on_answer(&db, "1", answer).unwrap();
+            NormalCard::update_based_on_answer(&db, 1, answer).unwrap();
+            let (_, new, learning, review) = Flashcode::get_all_queues_cards(&db, 1).unwrap();
+            let normal = NormalCard::get_queues_for_today(&db, 1).unwrap();
+            assert_eq!(
+                (normal.new, normal.learning, normal.to_review),
+                (new, learning, review)
+            );
+            (new, learning, review)
+        };
+
+        assert_eq!(answer(Answer::Hard), (1, 0, 0));
+        // First pass: still shown the same day, now as a learning card.
+        assert_eq!(answer(Answer::Good), (0, 1, 0));
+        assert_eq!(answer(Answer::Hard), (0, 1, 0));
+        // Second pass: moves to review and waits a day.
+        assert_eq!(answer(Answer::Good), (0, 0, 0));
+        assert_eq!(Flashcode::get(&db, 1).unwrap().due_date, today() + 1);
+    }
+
+    #[test]
+    fn forgetting_a_review_card_restarts_learning() {
+        let db = db_with_cards(&[(4, -2)]);
+        Flashcode::update_based_on_answer(&db, "1", Answer::Again).unwrap();
+        let (_, new, learning, review) = Flashcode::get_all_queues_cards(&db, 1).unwrap();
+        assert_eq!((new, learning, review), (1, 0, 0));
+    }
 }

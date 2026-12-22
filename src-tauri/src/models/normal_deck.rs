@@ -2,8 +2,8 @@ use std::time::SystemTime;
 
 use crate::{
     database::DatabaseConnection,
-    models::seconds_to_days,
-    sm2::{calculate_sm2, Answer},
+    models::{seconds_to_days, today},
+    sm2::{calculate_sm2, next_due_date, Answer},
 };
 use rusqlite::{params, Error};
 use serde::{Deserialize, Serialize};
@@ -175,10 +175,7 @@ impl NormalCard {
         deck_id: i64,
     ) -> Result<NormalQueuesResponse, Error> {
         let all_cards = NormalCard::get_by_deck_id(db, deck_id)?;
-        let now = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .expect("Time went backwards");
-        let today = seconds_to_days(now.as_secs());
+        let today = today();
 
         let mut new_cards: Vec<NormalCard> = Vec::new();
         let mut learning_cards: Vec<NormalCard> = Vec::new();
@@ -187,7 +184,9 @@ impl NormalCard {
         for card in all_cards {
             match card.repetitions {
                 0 => new_cards.push(card),
+                // Learning phase: shown until passed again, whatever the due date.
                 1 => learning_cards.push(card),
+                // Review phase: shown only once due.
                 _ => {
                     if card.due_date <= today {
                         review_cards.push(card);
@@ -241,8 +240,15 @@ impl NormalCard {
             |row| NormalCard::row_to_card(row),
         )?;
 
-        let result = calculate_sm2(card.interval, card.ease_factor, card.repetitions, answer);
-        let new_due = card.due_date + result.interval as u64;
+        let today = today();
+        let result = calculate_sm2(
+            card.interval,
+            card.ease_factor,
+            card.repetitions,
+            today.saturating_sub(card.due_date),
+            answer,
+        );
+        let new_due = next_due_date(today, result.interval);
 
         conn.execute(
             "UPDATE normal_cards SET ease_factor = ?1, repetitions = ?2, interval = ?3, due_date = ?4

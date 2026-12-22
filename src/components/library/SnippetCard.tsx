@@ -13,6 +13,7 @@ import { CodeHighlight } from '@mantine/code-highlight';
 import { EditSnippetModal } from './EditingSnippetForm';
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { dedent, htmlDecode } from '../../utils/code';
 
 enum CardAction {
   DELETE = 'delete',
@@ -79,6 +80,7 @@ export function SnippetCard({
   };
 
   const tags = parseTags(snippet.tags);
+  const code = htmlDecode(snippet.code);
 
   const handleCardClick = (e: React.MouseEvent, action: CardAction) => {
     // Prevent opening modal when clicking on action icons or menu
@@ -153,7 +155,7 @@ export function SnippetCard({
 
               <Box style={{ maxHeight: 120, overflow: 'hidden' }}>
                 <CodeHighlight
-                  code={getCodePreview(snippet.code, 3)}
+                  code={getCodePreview(dedent(code), 3)}
                   language={snippet.language}
                   withCopyButton={false}
                   styles={{
@@ -176,7 +178,7 @@ export function SnippetCard({
 
             <Group gap="xs">
               <Tooltip label="Copy code">
-                <ActionIcon variant="light" color="blue" onClick={() => onCopyCode(snippet.code)}>
+                <ActionIcon variant="light" color="blue" onClick={() => onCopyCode(code)}>
                   <IconCopy size={16} />
                 </ActionIcon>
               </Tooltip>
@@ -278,7 +280,7 @@ export function SnippetCard({
 
           <Box style={{ flex: 1, overflow: 'hidden' }}>
             <CodeHighlight
-              code={getCodePreview(snippet.code, 4)}
+              code={getCodePreview(dedent(code), 4)}
               language={snippet.language}
               withCopyButton={false}
               styles={{
@@ -322,7 +324,7 @@ export function SnippetCard({
 
             <Group gap={4}>
               <Tooltip label="Copy code">
-                <ActionIcon variant="light" color="blue" size="sm" onClick={() => onCopyCode(snippet.code)}>
+                <ActionIcon variant="light" color="blue" size="sm" onClick={() => onCopyCode(code)}>
                   <IconCopy size={14} />
                 </ActionIcon>
               </Tooltip>

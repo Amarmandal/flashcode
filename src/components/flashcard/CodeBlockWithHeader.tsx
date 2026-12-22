@@ -2,6 +2,7 @@ import { CodeHighlight } from '@mantine/code-highlight';
 import { Box, Group, Text } from '@mantine/core';
 import FontSizeControls from '../common/FontSizeControls';
 import { useState } from 'react';
+import { dedent } from '../../utils/code';
 
 interface CodeBlockWithHeaderProps {
   code: string;
@@ -48,7 +49,7 @@ export function CodeBlockWithHeader({ code, language }: CodeBlockWithHeaderProps
         />
       </Group>
       <CodeHighlight
-        code={code}
+        code={dedent(code)}
         language={language}
         withCopyButton={true}
         styles={{

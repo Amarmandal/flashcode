@@ -4,6 +4,7 @@ import { useForm } from '@mantine/form';
 import { CodeHighlight } from '@mantine/code-highlight';
 import { IconAlertCircle, IconEye, IconEyeOff, IconCheck } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
+import { dedent, htmlDecode } from '../../utils/code';
 
 import {
   cppIcon,
@@ -89,7 +90,8 @@ export function FlashcardEditModal({ opened, onClose, flashcard, onSuccess }: Fl
     if (flashcard) {
       form.setValues({
         front: flashcard.front,
-        back: flashcard.back,
+        // The backend escapes the code again on save, so edit the decoded text.
+        back: htmlDecode(flashcard.back),
         language: flashcard.language,
       });
       setIsPreview(false);
@@ -125,11 +127,6 @@ export function FlashcardEditModal({ opened, onClose, flashcard, onSuccess }: Fl
     });
 
     setIsPreview(true);
-  };
-
-  const htmlDecode = (input: string) => {
-    const doc = new DOMParser().parseFromString(input, 'text/html');
-    return doc.documentElement.textContent || '';
   };
 
   return (
@@ -206,7 +203,7 @@ export function FlashcardEditModal({ opened, onClose, flashcard, onSuccess }: Fl
           </Button>
           {isPreview ? (
             <CodeHighlight
-              code={htmlDecode(form.values.back) || '// Enter code above'}
+              code={dedent(form.values.back) || '// Enter code above'}
               language={form.values.language}
               withCopyButton={true}
               styles={{

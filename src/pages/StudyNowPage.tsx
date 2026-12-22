@@ -6,6 +6,7 @@ import { CodeBlockWithHeader } from '../components/flashcard/CodeBlockWithHeader
 import { Congratulations } from '../components/common/Congratulations';
 import { invoke } from '@tauri-apps/api/core';
 import { SuccessApiResponse } from '../types/successApiResponse';
+import { htmlDecode } from '../utils/code';
 
 interface Flashcard {
   id: number;
@@ -33,11 +34,6 @@ interface CurrentCardState {
   index: number;
   card: Flashcard | null;
   completed: boolean;
-}
-
-export function htmlDecode(input: string) {
-  const doc = new DOMParser().parseFromString(input, 'text/html');
-  return doc.documentElement.textContent || '';
 }
 
 const EMPTY_FLASHCARDS: Flashcard[] = [];
@@ -317,7 +313,7 @@ export default function StudyNow() {
                   />
                 ) : (
                   <Text size="xl" fw={600} lh={1.6} ta="center" c="var(--text-primary)" mb="md">
-                    {currentCardState.card?.back}
+                    {htmlDecode(currentCardState.card?.back || '')}
                   </Text>
                 )}
 
