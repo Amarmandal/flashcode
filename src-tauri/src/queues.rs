@@ -53,13 +53,15 @@ pub fn build_queues(cards: Vec<Flashcode>) -> CardQueues {
             0 => {
                 queues.add_new_card(card);
             }
-            // Cards that were already answered wait for their due date.
-            _ if card.due_date > today => {}
+            // Learning phase: shown until passed again, whatever the due date.
             1 => {
                 queues.add_learning_card(card);
             }
+            // Review phase: shown only once due.
             _ => {
-                queues.add_review_card(card);
+                if card.due_date <= today {
+                    queues.add_review_card(card);
+                }
             }
         }
     }

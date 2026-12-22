@@ -184,10 +184,14 @@ impl NormalCard {
         for card in all_cards {
             match card.repetitions {
                 0 => new_cards.push(card),
-                // Cards that were already answered wait for their due date.
-                _ if card.due_date > today => {}
+                // Learning phase: shown until passed again, whatever the due date.
                 1 => learning_cards.push(card),
-                _ => review_cards.push(card),
+                // Review phase: shown only once due.
+                _ => {
+                    if card.due_date <= today {
+                        review_cards.push(card);
+                    }
+                }
             }
         }
 
@@ -236,8 +240,15 @@ impl NormalCard {
             |row| NormalCard::row_to_card(row),
         )?;
 
-        let result = calculate_sm2(card.interval, card.ease_factor, card.repetitions, answer);
-        let new_due = next_due_date(today(), result.interval);
+        let today = today();
+        let result = calculate_sm2(
+            card.interval,
+            card.ease_factor,
+            card.repetitions,
+            today.saturating_sub(card.due_date),
+            answer,
+        );
+        let new_due = next_due_date(today, result.interval);
 
         conn.execute(
             "UPDATE normal_cards SET ease_factor = ?1, repetitions = ?2, interval = ?3, due_date = ?4

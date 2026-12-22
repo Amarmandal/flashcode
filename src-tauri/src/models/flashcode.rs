@@ -277,6 +277,7 @@ impl Flashcode {
                     previous_interval,
                     previous_ease_factor,
                     previous_repetitions,
+                    today().saturating_sub(flashcode.due_date),
                     answer,
                 );
 
@@ -329,17 +330,15 @@ impl Flashcode {
             |row| row.get(0),
         )?;
 
-        let today = today();
-
         let learning_count = conn.query_row(
-            "SELECT COUNT(*) FROM flashcodes WHERE deck_id = ?1 AND repetitions = 1 AND due_date <= ?2",
-            params![deck_id, today],
+            "SELECT COUNT(*) FROM flashcodes WHERE deck_id = ?1 AND repetitions = 1",
+            params![deck_id],
             |row| row.get(0),
         )?;
 
         let review_count = conn.query_row(
             "SELECT COUNT(*) FROM flashcodes WHERE deck_id = ?1 AND repetitions >= 2 AND due_date <= ?2",
-            params![deck_id, today],
+            params![deck_id, today()],
             |row| row.get(0),
         )?;
 
@@ -392,40 +391,65 @@ mod tests {
 
     #[test]
     fn deck_list_counts_match_the_study_queue() {
-        // new, learning due, learning not due, then reviews with 2, 3 and 7 repetitions
+        // Learning cards count even before their due date; reviews (2+) only once due.
         let db = db_with_cards(&[(0, 0), (1, 0), (1, 1), (2, -1), (3, -183), (7, 0), (3, 5)]);
 
         let counts = Flashcode::get_flashcard_count_by_category(&db, 1).unwrap();
-        assert_eq!(counts, (1, 1, 3));
+        assert_eq!(counts, (1, 2, 3));
 
         let (cards, new, learning, review) = Flashcode::get_all_queues_cards(&db, 1).unwrap();
         assert_eq!((new, learning, review), counts);
-        assert_eq!(cards.len(), 5);
+        assert_eq!(cards.len(), 6);
 
         let normal = NormalCard::get_queues_for_today(&db, 1).unwrap();
         assert_eq!((normal.new, normal.learning, normal.to_review), counts);
-        assert_eq!(normal.cards.len(), 5);
+        assert_eq!(normal.cards.len(), 6);
     }
 
     #[test]
     fn answering_an_overdue_card_schedules_it_in_the_future() {
-        let db = db_with_cards(&[(1, -183)]);
+        // Interval 6 with the late credit capped at 6 days: (6 + 6 / 2) * 2.5
+        let db = db_with_cards(&[(2, -183)]);
         Flashcode::update_based_on_answer(&db, "1", Answer::Good).unwrap();
         NormalCard::update_based_on_answer(&db, 1, Answer::Good).unwrap();
 
-        assert_eq!(Flashcode::get(&db, 1).unwrap().due_date, today() + 6);
+        assert_eq!(Flashcode::get(&db, 1).unwrap().due_date, today() + 23);
         assert_eq!(
             NormalCard::get_by_deck_id(&db, 1).unwrap()[0].due_date,
-            today() + 6
+            today() + 23
         );
     }
 
     #[test]
-    fn a_new_card_is_not_due_again_the_day_it_is_passed() {
-        for answer in [Answer::Hard, Answer::Good, Answer::Easy] {
-            let db = db_with_cards(&[(0, 0)]);
+    fn a_card_stays_in_learning_until_passed_twice() {
+        let db = db_with_cards(&[(0, 0)]);
+        // Answers the card in both tables and returns the (new, learning, review) counts.
+        let answer = |answer: Answer| {
             Flashcode::update_based_on_answer(&db, "1", answer).unwrap();
-            assert!(Flashcode::get_all_queues_cards(&db, 1).unwrap().0.is_empty());
-        }
+            NormalCard::update_based_on_answer(&db, 1, answer).unwrap();
+            let (_, new, learning, review) = Flashcode::get_all_queues_cards(&db, 1).unwrap();
+            let normal = NormalCard::get_queues_for_today(&db, 1).unwrap();
+            assert_eq!(
+                (normal.new, normal.learning, normal.to_review),
+                (new, learning, review)
+            );
+            (new, learning, review)
+        };
+
+        assert_eq!(answer(Answer::Hard), (1, 0, 0));
+        // First pass: still shown the same day, now as a learning card.
+        assert_eq!(answer(Answer::Good), (0, 1, 0));
+        assert_eq!(answer(Answer::Hard), (0, 1, 0));
+        // Second pass: moves to review and waits a day.
+        assert_eq!(answer(Answer::Good), (0, 0, 0));
+        assert_eq!(Flashcode::get(&db, 1).unwrap().due_date, today() + 1);
+    }
+
+    #[test]
+    fn forgetting_a_review_card_restarts_learning() {
+        let db = db_with_cards(&[(4, -2)]);
+        Flashcode::update_based_on_answer(&db, "1", Answer::Again).unwrap();
+        let (_, new, learning, review) = Flashcode::get_all_queues_cards(&db, 1).unwrap();
+        assert_eq!((new, learning, review), (1, 0, 0));
     }
 }
