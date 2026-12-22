@@ -187,6 +187,19 @@ pub struct DatabaseConnection {
 }
 
 impl DatabaseConnection {
+    /// A migrated, empty database for tests.
+    #[cfg(test)]
+    pub fn in_memory() -> Self {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_portable_migrations(&mut conn).unwrap();
+        DatabaseConnection {
+            conn,
+            app_data_dir: PathBuf::new(),
+            current_user_id: None,
+            recovery_failed: false,
+        }
+    }
+
     pub fn new(app_handle: &AppHandle) -> Result<Self, Error> {
         let app_data_dir = app_handle
             .path()

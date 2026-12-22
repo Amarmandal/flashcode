@@ -23,6 +23,12 @@ fn update_ease_factor(current_ease_factor: f32, quality: f32) -> f32 {
     (new_ease_factor.max(1.3) * 10000.0).round() / 10000.0
 }
 
+/// The next review is counted from the day the card was answered, not from the
+/// day it was due. Otherwise an overdue card would stay overdue after a review.
+pub fn next_due_date(today: u64, interval: u32) -> u64 {
+    today + u64::from(interval)
+}
+
 pub fn calculate_sm2(
     previous_interval: u32,
     ease_factor: f32,
@@ -73,8 +79,30 @@ pub fn calculate_sm2(
     }
 
     SM2Result {
-        interval: new_interval,
+        // SM-2 intervals are whole days, so a passed card is never due again the same day.
+        interval: new_interval.max(1),
         ease_factor: new_ease_factor,
         repetitions: new_repetitions,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn next_review_is_counted_from_today() {
+        let result = calculate_sm2(1, 2.5, 1, Answer::Good);
+        assert_eq!(result.interval, 6);
+        assert_eq!(next_due_date(20_809, result.interval), 20_815);
+    }
+
+    #[test]
+    fn every_answer_schedules_at_least_one_day_ahead() {
+        for repetitions in 0..4 {
+            for answer in [Answer::Again, Answer::Hard, Answer::Good, Answer::Easy] {
+                assert!(calculate_sm2(1, 1.3, repetitions, answer).interval >= 1);
+            }
+        }
     }
 }

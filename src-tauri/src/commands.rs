@@ -112,7 +112,7 @@ pub async fn get_all_decks(
                 let mut decks_with_counts = Vec::new();
 
                 for deck in decks {
-                    let (new_count, review_count, learning_count) =
+                    let (new_count, learning_count, review_count) =
                         Flashcode::get_flashcard_count_by_category(db, deck.id)
                             .unwrap_or_default();
 
@@ -212,14 +212,14 @@ pub async fn get_queues_for_today(
 ) -> Result<SuccessResponse<TodayQueuesResponse>, ErrorResponse> {
     run_db_operation(&state.db, move |db| {
         Flashcode::get_all_queues_cards(db, deck_id)
-            .map(|(merged_cards, new_count, review_count, learning_count)| {
+            .map(|(merged_cards, new_count, learning_count, review_count)| {
                 SuccessResponse::new(
                     "Queues cards retrieved successfully!".into(),
                     TodayQueuesResponse::new(
                         merged_cards,
                         new_count,
-                        review_count,
                         learning_count,
+                        review_count,
                     ),
                 )
             })
@@ -262,10 +262,10 @@ pub async fn get_flashcard_counts(
 ) -> Result<SuccessResponse<(usize, usize, usize)>, ErrorResponse> {
     run_db_operation(&state.db, move |db| {
         Flashcode::get_flashcard_count_by_category(db, deck_id)
-            .map(|(new_count, review_count, learning_count)| {
+            .map(|(new_count, learning_count, review_count)| {
                 SuccessResponse::new(
                     "Flashcard counts retrieved successfully!".into(),
-                    (new_count, review_count, learning_count),
+                    (new_count, learning_count, review_count),
                 )
             })
             .map_err(|e| {

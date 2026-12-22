@@ -47,6 +47,29 @@ pnpm tauri build
 
 ---
 
+## Releasing (REQUIRED: sync the version first)
+
+> **Never tag, publish, or build release artifacts before running `scripts/sync-version.sh`.** When asked to "release", "publish", "ship a version", or "bump the version", start here. Do not edit version numbers by hand.
+
+Run from the repo root, once all changes for the release are merged into `main`:
+
+1. Sync the version (no `v` prefix). This updates `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`:
+
+   ```bash
+   bash scripts/sync-version.sh X.Y.Z
+   ```
+
+2. Update `src-tauri/Cargo.lock`, which the script does **not** touch:
+
+   ```bash
+   cargo update --workspace --offline --manifest-path src-tauri/Cargo.toml
+   ```
+
+3. Check that all four files show the new version, then commit them together as `bump version to vX.Y.Z`.
+4. Tag that commit `vX.Y.Z`, matching the synced version exactly, and push `main` and the tag. **Pushing a `v*` tag publishes a public release** through `.github/workflows/release.yml` and updates the in-app updater, so get the user's confirmation before pushing.
+
+---
+
 ## Project Structure
 
 > **Follow the existing folder structure.** Do not reorganize or introduce new top-level directories without discussion.

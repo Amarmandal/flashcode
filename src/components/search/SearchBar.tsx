@@ -4,13 +4,26 @@ import { IconSearch, IconX, IconCards } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { invoke } from '@tauri-apps/api/core';
 import { SuccessApiResponse } from '../../types/successApiResponse';
+import { BrowseLocationState } from '../../pages/BrowsePage';
 
 interface SearchResult {
   id: string;
   title: string;
-  entityType: 'Card' | 'Deck';
+  entityType: SearchEntityType;
+  deckId: string;
   cardCount: number;
 }
+
+type SearchEntityType = 'Card' | 'Deck' | 'NormalCard' | 'NormalDeck';
+
+const RESULT_LABELS: Record<SearchEntityType, string> = {
+  Deck: 'Code deck',
+  Card: 'Code card',
+  NormalDeck: 'Flashcard deck',
+  NormalCard: 'Flashcard',
+};
+
+const isDeck = (type: SearchEntityType): boolean => type === 'Deck' || type === 'NormalDeck';
 
 export function SearchBar() {
   const [query, setQuery] = useState('');
@@ -31,15 +44,7 @@ export function SearchBar() {
     try {
       const response = await invoke<SuccessApiResponse<SearchResult[]>>('search', { keyword: searchQuery });
 
-      const mappedResults: SearchResult[] = (response.data || []).map((item) => {
-        return {
-          id: String(item.id),
-          title: item.title,
-          entityType: item.entityType === 'Deck' ? 'Deck' : 'Card',
-          cardCount: typeof item.cardCount === 'number' ? item.cardCount : 0,
-        };
-      });
-      setResults(mappedResults);
+      setResults(response.data || []);
       setError(null);
     } catch (err) {
       setResults([]);
@@ -73,9 +78,12 @@ export function SearchBar() {
 
   const handleResultClick = (result: SearchResult) => {
     if (result.entityType === 'Deck') {
-      navigate(`/deck/${result.id}`);
+      navigate(`/deck/${result.deckId}`);
+    } else if (result.entityType === 'Card') {
+      const state: BrowseLocationState = { deckId: result.deckId, cardId: result.id };
+      navigate('/browse', { state });
     } else {
-      navigate(`/flashcard/${result.id}`);
+      navigate(`/normal-deck/${result.deckId}`);
     }
     setQuery('');
     setResults([]);
@@ -190,7 +198,7 @@ export function SearchBar() {
               >
                 <Group justify="space-between">
                   <Text fw={500} c="var(--text-primary)">{result.title}</Text>
-                  {result.entityType === 'Deck' && (
+                  {isDeck(result.entityType) && (
                     <Group gap={4}>
                       <IconCards size={14} color="var(--text-secondary)" />
                       <Text size="sm" c="var(--text-secondary)">
@@ -200,7 +208,7 @@ export function SearchBar() {
                   )}
                 </Group>
                 <Text size="xs" c="var(--text-tertiary)" mt={4}>
-                  {result.entityType === 'Deck' ? 'Deck' : 'Flashcard'}
+                  {RESULT_LABELS[result.entityType]}
                 </Text>
               </Paper>
             ))}

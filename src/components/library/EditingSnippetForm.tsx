@@ -8,7 +8,7 @@ import UnderlineExtension from '@tiptap/extension-underline';
 import LinkExtension from '@tiptap/extension-link';
 import { IconCopy, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { Snippet } from '../../types/snippet';
-import { htmlDecode } from '../../pages/StudyNowPage';
+import { dedent, htmlDecode } from '../../utils/code';
 
 interface EditSnippetModalProps {
   opened: boolean;
@@ -72,7 +72,7 @@ export function EditSnippetModal({
     });
   };
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(snippet.code);
+    navigator.clipboard.writeText(htmlDecode(snippet.code));
   };
 
   return (
@@ -127,7 +127,7 @@ export function EditSnippetModal({
           </Group>
           <Box style={{ flex: 1, overflowX: 'hidden', overflowY: 'auto' }}>
             <CodeHighlight
-              code={htmlDecode(snippet.code)}
+              code={dedent(htmlDecode(snippet.code))}
               language={snippet.language}
               withCopyButton={false}
               styles={{

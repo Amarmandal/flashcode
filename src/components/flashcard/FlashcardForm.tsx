@@ -21,6 +21,7 @@ import {
 } from '@tabler/icons-react';
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { dedent } from '../../utils/code';
 
 import { LANGUAGES } from '../../assets/language-constants';
 import { renderLanguageOption, getLanguageSelectLeftSection } from '../common/LanguageSelectUtils';
@@ -189,7 +190,7 @@ export function FlashcardForm({ opened, onClose, deckId }: FlashcardFormProps) {
           </Button>
           {isPreview ? (
             <CodeHighlight
-              code={form.values.back || '// Enter code above'}
+              code={dedent(form.values.back) || '// Enter code above'}
               language={form.values.language}
               withCopyButton={true}
               styles={{

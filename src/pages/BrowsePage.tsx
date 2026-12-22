@@ -1,10 +1,12 @@
 import { PageHeader } from '../components/common/PageHeader';
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Container, Grid, Card, Text, Stack, Group, ActionIcon, Alert, Flex, Image, Chip } from '@mantine/core';
 import { IconCards, IconPencil, IconTrash, IconAlertCircle } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
 import { Deck as DeckType, DeckWithCount } from '../types/deck';
 import { SuccessApiResponse } from '../types/successApiResponse';
+import { htmlDecode } from '../utils/code';
 import ConfirmationModal from '../components/common/ConfirmationModal';
 import { FlashcardEditModal } from '../components/flashcard/FlashcardEditModal';
 import {
@@ -33,6 +35,17 @@ interface Flashcard {
   is_reversed: boolean;
 }
 
+// Set when a card is opened from search
+export interface BrowseLocationState {
+  deckId: string;
+  cardId: string;
+}
+
+const getBackPreview = (back: string): string => {
+  const text = htmlDecode(back);
+  return text.length > 100 ? `${text.substring(0, 100)}...` : text;
+};
+
 // Create a mapping of language values to their icon images
 const languageIcons: Record<string, string> = {
   rust: rustIcon,
@@ -47,6 +60,8 @@ const languageIcons: Record<string, string> = {
 };
 
 export default function BrowsePage() {
+  const location = useLocation();
+  const target = location.state as BrowseLocationState | null;
   const [decks, setDecks] = useState<DeckType[]>([]);
   const [selectedDeck, setSelectedDeck] = useState<DeckType | null>(null);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
@@ -80,6 +95,16 @@ export default function BrowsePage() {
 
     fetchDecks();
   }, []);
+
+  // Open the deck of a card picked in search
+  useEffect(() => {
+    const deck = target && decks.find((item) => item.id === target.deckId);
+    if (deck) setSelectedDeck(deck);
+  }, [decks, location.key]);
+
+  useEffect(() => {
+    if (target) document.getElementById(`card-${target.cardId}`)?.scrollIntoView({ block: 'center' });
+  }, [flashcards, location.key]);
 
   // Fetch flashcards when a deck is selected
   useEffect(() => {
@@ -264,12 +289,22 @@ export default function BrowsePage() {
                     {flashcards.map((flashcard) => {
                       const status = getStatusDisplay(flashcard);
                       return (
-                        <Card key={flashcard.id} p="md" withBorder style={{ position: 'relative' }}>
+                        <Card
+                          key={flashcard.id}
+                          id={`card-${flashcard.id}`}
+                          p="md"
+                          withBorder
+                          style={{
+                            position: 'relative',
+                            borderColor:
+                              target?.cardId === flashcard.id.toString() ? 'var(--mantine-color-brand-5)' : undefined,
+                          }}
+                        >
                           <Group justify="space-between" align="flex-start">
                             <Stack gap="xs" style={{ flex: 1 }}>
                               <Group gap="xs">
                                 <Text fw={600} lineClamp={1}>
-                                  {flashcard.front}
+                                  {flashcard.is_reversed ? htmlDecode(flashcard.front) : flashcard.front}
                                 </Text>
                                 <Chip checked={true} size="xs" color={status.color} variant="light">
                                   {status.text}
@@ -281,9 +316,7 @@ export default function BrowsePage() {
                                 )}
                               </Group>
                               <Text size="sm" c="dimmed" lineClamp={2}>
-                                {flashcard.back.length > 100
-                                  ? `${flashcard.back.substring(0, 100)}...`
-                                  : flashcard.back}
+                                {getBackPreview(flashcard.back)}
                               </Text>
                               <Group gap="xs" align="center">
                                 {languageIcons[flashcard.language] ? (

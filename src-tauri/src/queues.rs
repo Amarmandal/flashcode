@@ -53,13 +53,13 @@ pub fn build_queues(cards: Vec<Flashcode>) -> CardQueues {
             0 => {
                 queues.add_new_card(card);
             }
+            // Cards that were already answered wait for their due date.
+            _ if card.due_date > today => {}
             1 => {
                 queues.add_learning_card(card);
             }
             _ => {
-                if card.due_date <= today {
-                    queues.add_review_card(card);
-                }
+                queues.add_review_card(card);
             }
         }
     }
