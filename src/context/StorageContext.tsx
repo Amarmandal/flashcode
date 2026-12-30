@@ -4,6 +4,7 @@ import { BackupConfig, CloudBackupItem } from '../types/storage';
 import { storageService } from '../services/storageService';
 import { googleDriveService } from '../services/googleDriveService';
 import { authService } from '../services/authService';
+import { backupScheduler } from '../services/backupScheduler';
 import { useAuth } from './AuthContext';
 import { errorMessage } from '../services/errorMessage';
 
@@ -44,6 +45,16 @@ export const StorageProvider: React.FC<{ children: ReactNode }> = ({ children })
       refreshBackups();
     }
   }, [isAuthenticated, refreshBackups]);
+
+  // Automatic backups run outside React, so sync the config and list when one finishes
+  useEffect(
+    () =>
+      backupScheduler.onBackupComplete(() => {
+        setBackupConfig(storageService.getConfig());
+        refreshBackups();
+      }),
+    [refreshBackups]
+  );
 
   const updateBackupConfig = useCallback((updates: Partial<BackupConfig>) => {
     setBackupConfig((prev) => {

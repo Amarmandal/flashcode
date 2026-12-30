@@ -31,6 +31,7 @@ import {
 } from '@tabler/icons-react';
 import { useAuth } from '../../context/AuthContext';
 import { useStorage } from '../../context/StorageContext';
+import { MAX_CLOUD_SNAPSHOTS } from '../../services/storageService';
 import { notifications } from '@mantine/notifications';
 
 interface AccountSettingsModalProps {
@@ -483,7 +484,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
                     </Text>
                   </Group>
                   <Text size="10px" c="dimmed">
-                    {backupsList.length} stored in Google Drive
+                    {backupsList.length} stored in Google Drive (latest {MAX_CLOUD_SNAPSHOTS} kept after each backup)
                   </Text>
                 </Group>
 
