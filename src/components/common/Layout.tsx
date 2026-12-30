@@ -13,6 +13,7 @@ import { AccountSettingsModal } from './AccountSettingsModal';
 import { useUpdater } from '../../hooks/useUpdater';
 import { useAuth } from '../../context/AuthContext';
 import { useStorage } from '../../context/StorageContext';
+import { useQuizInbox } from '../../context/QuizInboxContext';
 import classes from './Layout.module.css';
 
 const navigation = [
@@ -30,6 +31,7 @@ export const Layout = () => {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const { user, daysRemaining } = useAuth();
   const { isBackingUp } = useStorage();
+  const { drafts } = useQuizInbox();
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   const isStudyMode = pathname.endsWith('/study-now') || pathname.endsWith('/study') || pathname.startsWith('/quiz/take/') || pathname.startsWith('/quiz/results/');
@@ -94,6 +96,7 @@ export const Layout = () => {
             <Text className={classes.navHeading}>{group}</Text>
             {navigation.filter(item => item.group === group).map(item => <NavLink key={item.path} component={Link} to={item.path}
               label={item.label} leftSection={<item.icon size={18} stroke={1.7} />}
+              rightSection={item.path === '/quiz' && drafts.length > 0 ? <Badge size="xs" color="teal" aria-label={`${drafts.length} to review`}>{drafts.length}</Badge> : undefined}
               active={activeItem === item} onClick={close} classNames={{ root: classes.navItem, label: classes.navLabel }} />)}
           </Box>)}
         </Box>

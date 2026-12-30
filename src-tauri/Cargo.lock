@@ -1143,6 +1143,7 @@ dependencies = [
  "ammonia",
  "base64 0.22.1",
  "chrono",
+ "dirs",
  "keyring",
  "rand 0.8.5",
  "refinery",
