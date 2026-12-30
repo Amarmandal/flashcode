@@ -4,6 +4,7 @@ import { authService } from './authService';
 
 let schedulerIntervalId: number | null = null;
 let isCurrentlyRunning = false;
+const backupListeners = new Set<() => void>();
 
 export const backupScheduler = {
   /**
@@ -34,6 +35,16 @@ export const backupScheduler = {
   },
 
   /**
+   * Registers a listener called after each automatic backup. Returns an unsubscribe function.
+   */
+  onBackupComplete(listener: () => void): () => void {
+    backupListeners.add(listener);
+    return () => {
+      backupListeners.delete(listener);
+    };
+  },
+
+  /**
    * Performs the background auto-backup if due
    */
   async checkAndExecute(): Promise<void> {
@@ -51,6 +62,7 @@ export const backupScheduler = {
       isCurrentlyRunning = true;
       try {
         const item = await storageService.performBackup(config);
+        backupListeners.forEach((listener) => listener());
         notifications.show({
           title: 'Cloud Backup Complete',
           message: `Your data was automatically backed up to Google Drive (${item.name}).`,

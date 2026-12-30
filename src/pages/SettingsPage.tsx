@@ -29,6 +29,7 @@ import {
 } from '@tabler/icons-react';
 import { useAuth } from '../context/AuthContext';
 import { useStorage } from '../context/StorageContext';
+import { MAX_CLOUD_SNAPSHOTS } from '../services/storageService';
 import { notifications } from '@mantine/notifications';
 
 export const SettingsPage: React.FC = () => {
@@ -369,6 +370,9 @@ export const SettingsPage: React.FC = () => {
                     <IconHistory size={15} />
                     <Text size="xs" fw={600}>
                       Cloud Snapshots ({backupsList.length})
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      Only the latest {MAX_CLOUD_SNAPSHOTS} are kept after each backup
                     </Text>
                   </Group>
                   {backupsList.map((item) => (

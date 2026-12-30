@@ -6,6 +6,9 @@ import { SuccessApiResponse } from '../types/successApiResponse';
 
 const BACKUP_CONFIG_KEY = 'flashcode_backup_config';
 
+/** Number of snapshots kept in Google Drive; older ones are deleted after each backup. */
+export const MAX_CLOUD_SNAPSHOTS = 5;
+
 const DEFAULT_CONFIG: BackupConfig = {
   provider: 'google_drive',
   autoBackup: true,
@@ -97,6 +100,8 @@ export const storageService = {
       currentConfig.lastBackupError = null;
       this.saveConfig(currentConfig);
 
+      await this.pruneOldBackups(uploadedItem, accessToken);
+
       return uploadedItem;
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown backup error';
@@ -104,6 +109,34 @@ export const storageService = {
       currentConfig.lastBackupError = errorMsg;
       this.saveConfig(currentConfig);
       throw err;
+    }
+  },
+
+  /**
+   * Deletes all but the newest MAX_CLOUD_SNAPSHOTS snapshots from Google Drive.
+   *
+   * Runs only after a successful upload, and always keeps that upload even if Drive's
+   * listing does not include it yet. Never throws: the backup itself has already
+   * succeeded, and anything left over is retried after the next backup.
+   */
+  async pruneOldBackups(latest: CloudBackupItem, accessToken: string): Promise<void> {
+    try {
+      const backups = await googleDriveService.listBackups(accessToken);
+      const expired = backups
+        .filter((item) => item.id !== latest.id)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(MAX_CLOUD_SNAPSHOTS - 1);
+
+      const results = await Promise.allSettled(
+        expired.map((item) => googleDriveService.deleteBackup(item.id, accessToken))
+      );
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          console.warn(`Failed to delete old snapshot ${expired[index].name}:`, result.reason);
+        }
+      });
+    } catch (err) {
+      console.warn('Failed to clean up old cloud snapshots:', err);
     }
   },
 
