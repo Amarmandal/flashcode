@@ -35,6 +35,8 @@ sha2 = "0.10"
 base64 = "0.22"
 rand = "0.8"
 url = "2"
+# Finds the data folder in `--mcp` mode, where there is no Tauri app handle. Already used by Tauri.
+dirs = "6"
 
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

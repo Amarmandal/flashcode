@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { routes } from './routes';
 import { useAuth } from './context/AuthContext';
+import { QuizInboxProvider } from './context/QuizInboxContext';
 import { LoginPage } from './pages/LoginPage';
 import { Center, Stack, Loader, Text, Button } from '@mantine/core';
 import AppLogo from './components/common/Logo';
@@ -64,7 +65,11 @@ function App() {
     return <LoginPage />;
   }
 
-  return <RouterProvider router={router} />;
+  return (
+    <QuizInboxProvider>
+      <RouterProvider router={router} />
+    </QuizInboxProvider>
+  );
 }
 
 export default App;

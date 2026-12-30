@@ -1,8 +1,10 @@
 mod commands;
 mod database;
+mod mcp;
 mod models;
 mod oauth;
 mod queues;
+mod quiz_inbox;
 mod responses;
 mod sm2;
 
@@ -24,10 +26,16 @@ use commands::{
     start_google_login, get_secure_access_token, clear_secure_tokens, force_refresh_access_token,
     restore_auth_session, update_session_duration, refresh_auth_session,
     create_quiz, get_all_quizzes, get_quiz, update_quiz, delete_quiz, import_quiz_from_json,
+    get_quiz_inbox, accept_quiz_draft, discard_quiz_draft, get_mcp_command_path,
 };
 use database::DatabaseConnection;
 use models::{seconds_to_days, Flashcode};
 use queues::{build_queues, merge_queues};
+
+/// Runs as a helper for AI apps instead of opening the app. See `mcp.rs`.
+pub fn run_mcp() -> Result<(), String> {
+    mcp::run()
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -183,6 +191,10 @@ pub fn run() {
             update_quiz,
             delete_quiz,
             import_quiz_from_json,
+            get_quiz_inbox,
+            accept_quiz_draft,
+            discard_quiz_draft,
+            get_mcp_command_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,5 +1,6 @@
 import { PageHeader } from '../components/common/PageHeader';
 import { EmptyState } from '../components/common/EmptyState';
+import { QuizInbox } from '../components/quiz/QuizInbox';
 import { invoke } from '@tauri-apps/api/core';
 import { Alert, Box, Button, Card, Container, Group, Stack, Text, ActionIcon, Menu } from '@mantine/core';
 import { useEffect, useState } from 'react';
@@ -91,6 +92,8 @@ export const QuizPage: React.FC = () => {
             Create Quiz
           </Button>
 } />
+
+        <QuizInbox onQuizAdded={fetchQuizzes} />
 
         <Box style={{ minHeight: '60vh' }}>
           {loading ? <Text c="dimmed" py="xl">Loading quizzes…</Text> : quizzes.length === 0 ? (

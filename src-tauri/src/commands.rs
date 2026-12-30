@@ -11,6 +11,7 @@ use crate::models::{
     QuizOption, QuizQuestion, QuizWithQuestions, SearchResult, Snippet, SnippetFolder,
     SnippetQueryParams,
 };
+use crate::quiz_inbox::{self, QuizDraft};
 use crate::responses::{
     DeckWithCount, ErrorResponse, SuccessResponse, SuccessResponseWithCount, TodayQueuesResponse,
 };
@@ -1156,52 +1157,56 @@ pub struct CreateOptionPayload {
     pub is_correct: bool,
 }
 
+/// Saves a quiz with its questions and options.
+pub(crate) fn insert_quiz(
+    conn: &rusqlite::Connection,
+    payload: &CreateQuizPayload,
+) -> Result<QuizWithQuestions, String> {
+    let quiz = Quiz::create(conn, &payload.title)?;
+
+    let mut questions_with_options = Vec::new();
+
+    for (index, question_payload) in payload.questions.iter().enumerate() {
+        let question = QuizQuestion::create(
+            conn,
+            quiz.id,
+            &question_payload.question_type,
+            &question_payload.question_text,
+            index as i64,
+        )?;
+
+        let mut options = Vec::new();
+        for option_payload in &question_payload.options {
+            let option = QuizOption::create(
+                conn,
+                question.id,
+                &option_payload.option_id,
+                &option_payload.option_text,
+                option_payload.is_correct,
+            )?;
+            options.push(option);
+        }
+
+        questions_with_options.push(QuizQuestion {
+            options,
+            ..question
+        });
+    }
+
+    Ok(QuizWithQuestions {
+        quiz,
+        questions: questions_with_options,
+    })
+}
+
 #[tauri::command]
 pub async fn create_quiz(
     state: State<'_, AppState>,
     payload: CreateQuizPayload,
 ) -> Result<SuccessResponse<QuizWithQuestions>, ErrorResponse> {
     run_db_operation(&state.db, move |db| {
-        let conn = db.get_connection();
-
-        let quiz = Quiz::create(conn, &payload.title)?;
-
-        let mut questions_with_options = Vec::new();
-
-        for (index, question_payload) in payload.questions.iter().enumerate() {
-            let question = QuizQuestion::create(
-                conn,
-                quiz.id,
-                &question_payload.question_type,
-                &question_payload.question_text,
-                index as i64,
-            )?;
-
-            let mut options = Vec::new();
-            for option_payload in &question_payload.options {
-                let option = QuizOption::create(
-                    conn,
-                    question.id,
-                    &option_payload.option_id,
-                    &option_payload.option_text,
-                    option_payload.is_correct,
-                )?;
-                options.push(option);
-            }
-
-            questions_with_options.push(QuizQuestion {
-                options,
-                ..question
-            });
-        }
-
-        Ok(SuccessResponse::new(
-            "Quiz created successfully".into(),
-            QuizWithQuestions {
-                quiz,
-                questions: questions_with_options,
-            },
-        ))
+        insert_quiz(db.get_connection(), &payload)
+            .map(|quiz| SuccessResponse::new("Quiz created successfully".into(), quiz))
     })
     .await
 }
@@ -1320,4 +1325,49 @@ pub async fn import_quiz_from_json(
         .map_err(|e| ErrorResponse::new(format!("Invalid JSON format: {}", e)))?;
 
     create_quiz(state, payload).await
+}
+
+// ===== Quiz Inbox Commands =====
+
+#[tauri::command]
+pub async fn get_quiz_inbox() -> Result<SuccessResponse<Vec<QuizDraft>>, ErrorResponse> {
+    quiz_inbox::inbox_dir()
+        .and_then(|dir| quiz_inbox::list(&dir))
+        .map(|drafts| SuccessResponse::new("Quiz inbox retrieved successfully".into(), drafts))
+        .map_err(ErrorResponse::new)
+}
+
+#[tauri::command]
+pub async fn accept_quiz_draft(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<SuccessResponse<QuizWithQuestions>, ErrorResponse> {
+    run_db_operation(&state.db, move |db| {
+        quiz_inbox::accept(&quiz_inbox::inbox_dir()?, &id, db.get_connection())
+            .map(|quiz| SuccessResponse::new("Quiz added successfully".into(), quiz))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn discard_quiz_draft(id: String) -> Result<SuccessResponse<String>, ErrorResponse> {
+    quiz_inbox::inbox_dir()
+        .and_then(|dir| quiz_inbox::remove(&dir, &id))
+        .map(|_| SuccessResponse::new("Quiz draft discarded".into(), id))
+        .map_err(ErrorResponse::new)
+}
+
+/// The path AI apps should run, followed by `--mcp`, to connect to Flashcode.
+#[tauri::command]
+pub fn get_mcp_command_path() -> Result<SuccessResponse<String>, ErrorResponse> {
+    // An AppImage runs from a temporary mount, so use the AppImage file itself.
+    let path = match std::env::var_os("APPIMAGE") {
+        Some(path) => std::path::PathBuf::from(path),
+        None => std::env::current_exe()
+            .map_err(|e| ErrorResponse::new(format!("Failed to find the Flashcode program: {e}")))?,
+    };
+    Ok(SuccessResponse::new(
+        "Path retrieved successfully".into(),
+        path.to_string_lossy().into_owned(),
+    ))
 }

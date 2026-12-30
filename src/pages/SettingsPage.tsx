@@ -29,6 +29,7 @@ import {
 } from '@tabler/icons-react';
 import { useAuth } from '../context/AuthContext';
 import { useStorage } from '../context/StorageContext';
+import { ConnectAiSection } from '../components/common/ConnectAiSection';
 import { MAX_CLOUD_SNAPSHOTS } from '../services/storageService';
 import { notifications } from '@mantine/notifications';
 
@@ -291,6 +292,8 @@ export const SettingsPage: React.FC = () => {
             </Stack>
           </Stack>
         </Paper>
+
+        <ConnectAiSection />
 
         {/* Cloud Backup Configuration */}
         <Paper p="lg" withBorder radius="md">
