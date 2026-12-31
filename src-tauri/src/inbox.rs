@@ -14,6 +14,15 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 /// Must match `identifier` in tauri.conf.json, which Tauri uses for its data folder.
 const APP_IDENTIFIER: &str = "com.flashcode.app";
 
+/// Titles and deck names, in characters.
+pub const MAX_NAME: usize = 200;
+/// Text that should be short: card fronts and quiz options.
+pub const MAX_SHORT_TEXT: usize = 2_000;
+/// Text that can hold code: card backs and quiz questions.
+pub const MAX_LONG_TEXT: usize = 20_000;
+/// The whole draft file. Reviewing much more than this would freeze the app.
+const MAX_DRAFT_BYTES: usize = 500_000;
+
 /// A kind of content that can wait for review. Each kind has its own folder.
 pub trait InboxItem: Serialize + DeserializeOwned {
     const FOLDER: &'static str;
@@ -30,6 +39,23 @@ pub struct Draft<T> {
     /// v0.3.6 stored quizzes under `quiz`.
     #[serde(alias = "quiz")]
     pub content: T,
+}
+
+/// The problem to report if `text` is too long, e.g. "Card 2's front has 3000 characters; the limit is 2000."
+pub fn too_long(name: &str, text: &str, limit: usize) -> Option<String> {
+    let length = text.chars().count();
+    (length > limit).then(|| format!("{name} has {length} characters; the limit is {limit}."))
+}
+
+fn check_size(bytes: usize) -> Result<(), String> {
+    if bytes > MAX_DRAFT_BYTES {
+        return Err(format!(
+            "This is {} KB in total; the limit is {} KB. Send it in smaller parts.",
+            bytes.div_ceil(1000),
+            MAX_DRAFT_BYTES / 1000
+        ));
+    }
+    Ok(())
 }
 
 /// The same folder in the app and in the helper, which has no Tauri app handle.
@@ -51,6 +77,7 @@ fn draft_path<T: InboxItem>(root: &Path, id: &str) -> Result<PathBuf, String> {
 fn write_draft<T: InboxItem>(root: &Path, draft: &Draft<T>) -> Result<(), String> {
     let path = draft_path::<T>(root, &draft.id)?;
     let json = serde_json::to_vec_pretty(draft).map_err(|e| format!("Failed to encode draft: {e}"))?;
+    check_size(json.len())?;
 
     // Write then rename, so the app never reads a half-written draft.
     let temp_path = path.with_extension("tmp");
@@ -59,6 +86,9 @@ fn write_draft<T: InboxItem>(root: &Path, draft: &Draft<T>) -> Result<(), String
 }
 
 fn read_draft<T: InboxItem>(path: &Path) -> Result<Draft<T>, String> {
+    // Checked before reading, because the app looks through the inbox every few seconds.
+    let file = fs::metadata(path).map_err(|e| format!("Failed to read draft: {e}"))?;
+    check_size(usize::try_from(file.len()).unwrap_or(usize::MAX))?;
     let json = fs::read(path).map_err(|e| format!("Failed to read draft: {e}"))?;
     let draft: Draft<T> =
         serde_json::from_slice(&json).map_err(|e| format!("Draft is not valid: {e}"))?;
@@ -182,6 +212,13 @@ pub(crate) mod tests {
         fs::write(folder.join("broken.json"), "{").unwrap();
         fs::write(folder.join("notes.txt"), "hello").unwrap();
 
+        assert_eq!(list::<Note>(&inbox.0).unwrap().len(), 1);
+
+        // Too big to add, and skipped if an older version stored it
+        let big = "x".repeat(MAX_DRAFT_BYTES);
+        assert!(add(&inbox.0, Note(big.clone())).err().unwrap().contains("the limit is 500 KB"));
+        let stored = json!({"id": "big", "receivedAt": "", "content": big}).to_string();
+        fs::write(folder.join("big.json"), stored).unwrap();
         assert_eq!(list::<Note>(&inbox.0).unwrap().len(), 1);
         for id in ["", "../secret", "a/b", "a.b", "a\\b"] {
             assert!(remove::<Note>(&inbox.0, id).is_err());

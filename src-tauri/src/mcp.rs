@@ -214,7 +214,8 @@ fn send<T: InboxItem>(root: &Path, content: T) -> Result<Draft<T>, String> {
 
 fn parse<T: DeserializeOwned>(arguments: Value) -> Result<T, String> {
     serde_json::from_value(arguments)
-        .map_err(|e| format!("The content does not match the expected format: {e}"))
+        // Serde quotes the unexpected value, which can be the whole content.
+        .map_err(|e| format!("The content does not match the expected format: {:.300}", e.to_string()))
 }
 
 fn add_quiz(root: &Path, arguments: Value) -> Result<String, String> {

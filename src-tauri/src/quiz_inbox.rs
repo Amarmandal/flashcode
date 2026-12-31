@@ -6,7 +6,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 use crate::commands::CreateQuizPayload;
-use crate::inbox::{self, InboxItem};
+use crate::inbox::{self, too_long, InboxItem, MAX_LONG_TEXT, MAX_NAME, MAX_SHORT_TEXT};
 use crate::models::QuizWithQuestions;
 
 pub const MAX_QUESTIONS: usize = 200;
@@ -22,6 +22,7 @@ impl InboxItem for CreateQuizPayload {
         if self.title.trim().is_empty() {
             problems.push("The quiz needs a title.".to_string());
         }
+        problems.extend(too_long("The title", &self.title, MAX_NAME));
         if self.questions.is_empty() {
             problems.push("The quiz needs at least one question.".to_string());
         }
@@ -38,6 +39,11 @@ impl InboxItem for CreateQuizPayload {
 
             if question.question_text.trim().is_empty() {
                 problems.push(format!("Question {number} has no text."));
+            }
+            problems.extend(too_long(&format!("Question {number}"), &question.question_text, MAX_LONG_TEXT));
+            for (index, option) in question.options.iter().enumerate() {
+                let name = format!("Question {number}'s option {}", index + 1);
+                problems.extend(too_long(&name, &option.option_text, MAX_SHORT_TEXT));
             }
             if !(MIN_OPTIONS..=MAX_OPTIONS).contains(&question.options.len()) {
                 problems.push(format!(
@@ -68,7 +74,7 @@ impl InboxItem for CreateQuizPayload {
                 }
                 "single-choice" | "multiple-choice" => {}
                 other => problems.push(format!(
-                    "Question {number} has the type \"{other}\"; use \"single-choice\" or \"multiple-choice\"."
+                    "Question {number} has the type \"{other:.40}\"; use \"single-choice\" or \"multiple-choice\"."
                 )),
             }
         }
@@ -133,6 +139,14 @@ mod tests {
         bad.title = " ".into();
         bad.questions[0].question_text = String::new();
         assert_eq!(bad.validate().unwrap_err().len(), 3);
+
+        let mut long = quiz("single-choice", &[true, false]);
+        long.title = "x".repeat(MAX_NAME + 1);
+        long.questions[0].question_text = "x".repeat(MAX_LONG_TEXT + 1);
+        long.questions[0].options[1].option_text = "x".repeat(MAX_SHORT_TEXT + 1);
+        let problems = long.validate().unwrap_err();
+        assert_eq!(problems.len(), 3);
+        assert_eq!(problems[2], "Question 1's option 2 has 2001 characters; the limit is 2000.");
     }
 
     #[test]
