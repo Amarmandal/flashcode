@@ -2,7 +2,7 @@
   "name": "flashcode",
   "productName": "Flashcode",
   "private": true,
-  "version": "0.3.6",
+  "version": "0.3.7",
   "type": "module",
   "packageManager": "pnpm@10.33.4",
   "scripts": {
