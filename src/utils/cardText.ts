@@ -1,8 +1,9 @@
+import { MATH_PATTERN } from './mathPattern';
+
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const codeSpan = '`[^`\\n]+`';
-const math = String.raw`\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]`;
 
 /**
  * `**` is also an operator (2**3), an argument marker (**kwargs) and a wildcard (src/**), so bold must
@@ -16,7 +17,7 @@ const bold =
   String.raw`\*\*(?![\w*([])`;
 
 /** Code, then marked math (kept as is for MathText), then bold. */
-const inlinePattern = new RegExp(`(${codeSpan})|(${math})|${bold}`, 'g');
+const inlinePattern = new RegExp(`(${codeSpan})|(${MATH_PATTERN})|${bold}`, 'g');
 
 function inlineToHtml(text: string): string {
   let html = '';
