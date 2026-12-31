@@ -57,15 +57,17 @@ The application is organized into several main sections, accessible from the sid
 1.  In the **Decks** list, click the **Star Icon** next to a deck to mark it as a favorite.
 2.  Access all your favorite decks quickly from the **Favorites** section.
 
-### 6. Creating Quizzes with an AI App
-Flashcode can receive quizzes from AI apps that can run a local [MCP](https://modelcontextprotocol.io) server,
+### 6. Creating Quizzes and Flashcards with an AI App
+Flashcode can receive quizzes and flashcards from AI apps that can run a local [MCP](https://modelcontextprotocol.io) server,
 such as the Claude, ChatGPT and Antigravity desktop apps.
 1.  Open **Profile & Settings** and follow **Connect an AI app** (needed only once).
-2.  Ask your AI app for a quiz, e.g. "Make a 20-question quiz from this PDF and add it to Flashcode."
-3.  Open **Quizzes** in Flashcode, click **Review**, then **Add quiz**.
+2.  Ask your AI app, e.g. "Make a 20-question quiz from this PDF and add it to Flashcode" or "Make 15 flashcards on
+    this chapter and add them to Flashcode."
+3.  Open **Quizzes** or **Flashcards** in Flashcode and click **Review**. For flashcards, choose the deck and untick any
+    card you don't want. Then add them.
 
 The AI app starts Flashcode with `--mcp`, which runs a small helper instead of opening the app. The helper can only
-place quizzes in the inbox. It never opens your database.
+place new content in the inbox. It never opens your database.
 
 ## Development
 

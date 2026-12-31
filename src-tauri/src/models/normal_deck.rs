@@ -5,7 +5,7 @@ use crate::{
     models::{seconds_to_days, today},
     sm2::{calculate_sm2, next_due_date, Answer},
 };
-use rusqlite::{params, Error};
+use rusqlite::{params, Connection, Error};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -43,7 +43,10 @@ pub struct NormalQueuesResponse {
 
 impl NormalDeck {
     pub fn create(db: &DatabaseConnection, name: &str) -> Result<Self, String> {
-        let conn = db.get_connection();
+        Self::insert(db.get_connection(), name)
+    }
+
+    pub fn insert(conn: &Connection, name: &str) -> Result<Self, String> {
         conn.execute("INSERT INTO normal_decks (name) VALUES (?1)", params![name])
             .map_err(|e| e.to_string())?;
         let id = conn.last_insert_rowid();
@@ -137,7 +140,16 @@ impl NormalCard {
         back: &str,
         image_data: Option<&str>,
     ) -> Result<Self, String> {
-        let conn = db.get_connection();
+        Self::insert(db.get_connection(), deck_id, front, back, image_data)
+    }
+
+    pub fn insert(
+        conn: &Connection,
+        deck_id: i64,
+        front: &str,
+        back: &str,
+        image_data: Option<&str>,
+    ) -> Result<Self, String> {
         let now = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .expect("Time went backwards");

@@ -1,4 +1,4 @@
-//! A small MCP server that lets AI apps send quizzes to the inbox.
+//! A small MCP server that lets AI apps send quizzes and flashcards to the inbox.
 //!
 //! AI apps start this executable with `--mcp` and exchange one JSON-RPC message
 //! per line over stdin and stdout. Nothing else may be printed to stdout.
@@ -6,11 +6,13 @@
 use std::io::{BufRead, Write};
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::{json, Value};
 
 use crate::commands::{CreateOptionPayload, CreateQuestionPayload, CreateQuizPayload};
-use crate::quiz_inbox::{self, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS};
+use crate::flashcard_inbox::{Flashcard, FlashcardSet, MAX_CARDS};
+use crate::inbox::{self, Draft, InboxItem};
+use crate::quiz_inbox::{MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS};
 
 /// Newest first; the first is offered when a client asks for one we do not know.
 const PROTOCOL_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -128,19 +130,85 @@ fn add_quiz_tool() -> Value {
     })
 }
 
-fn add_quiz(inbox: &Path, arguments: Value) -> Result<String, String> {
-    let input: QuizInput = serde_json::from_value(arguments)
-        .map_err(|e| format!("The quiz does not match the expected format: {e}"))?;
-    let quiz = CreateQuizPayload::from(input);
-    quiz_inbox::validate_quiz(&quiz).map_err(|problems| {
-        format!("The quiz was not added. Fix these problems and try again:\n- {}", problems.join("\n- "))
-    })?;
+fn add_flashcards_tool() -> Value {
+    json!({
+        "name": "add_flashcards",
+        "title": "Add flashcards to Flashcode",
+        "description": "Send finished flashcards to the user's Flashcode app. They go to an inbox where the user picks a deck and reviews them before they are saved, so call this once with all the cards. Test one idea per card, and make the front specific enough to have one clear answer. Put math in LaTeX between $ signs.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deckName": {
+                    "type": "string",
+                    "description": "The deck the user named, or else a short topic name. Only a suggestion: the user chooses the deck."
+                },
+                "cards": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": MAX_CARDS,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "front": { "type": "string", "description": "The question, as plain text without Markdown" },
+                            "back": {
+                                "type": "string",
+                                "description": "A short answer. Only this Markdown works: `code`, ``` code blocks, **bold**, and lists starting with - or 1. HTML is shown as text."
+                            }
+                        },
+                        "required": ["front", "back"]
+                    }
+                }
+            },
+            "required": ["deckName", "cards"]
+        },
+        "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false
+        }
+    })
+}
 
-    let draft = quiz_inbox::add(inbox, quiz)?;
+/// Checks the content and puts it in the inbox, or explains every problem to the AI.
+fn send<T: InboxItem>(root: &Path, content: T) -> Result<Draft<T>, String> {
+    content.validate().map_err(|problems| {
+        format!("Nothing was added. Fix these problems and try again:\n- {}", problems.join("\n- "))
+    })?;
+    inbox::add(root, content)
+}
+
+fn parse<T: DeserializeOwned>(arguments: Value) -> Result<T, String> {
+    serde_json::from_value(arguments)
+        .map_err(|e| format!("The content does not match the expected format: {e}"))
+}
+
+fn add_quiz(root: &Path, arguments: Value) -> Result<String, String> {
+    let quiz = send(root, CreateQuizPayload::from(parse::<QuizInput>(arguments)?))?.content;
     Ok(format!(
         "Sent \"{}\" ({} questions) to the Flashcode inbox. It is not saved yet: the user reviews it on the Quizzes page in Flashcode and clicks Add quiz.",
-        draft.quiz.title,
-        draft.quiz.questions.len()
+        quiz.title,
+        quiz.questions.len()
+    ))
+}
+
+fn add_flashcards(root: &Path, arguments: Value) -> Result<String, String> {
+    let input: FlashcardSet = parse(arguments)?;
+    let set = FlashcardSet {
+        deck_name: input.deck_name.trim().to_string(),
+        cards: input
+            .cards
+            .into_iter()
+            .map(|card| Flashcard {
+                front: card.front.trim().to_string(),
+                back: card.back.trim().to_string(),
+            })
+            .collect(),
+    };
+    let set = send(root, set)?.content;
+    Ok(format!(
+        "Sent {} flashcards to the Flashcode inbox. They are not saved yet: the user opens the Flashcards page in Flashcode, picks a deck and adds them.",
+        set.cards.len()
     ))
 }
 
@@ -166,7 +234,7 @@ fn initialize(params: &Value) -> Value {
 }
 
 /// Returns `None` for notifications, which must not be answered.
-fn handle_message(inbox: &Path, line: &str) -> Option<Value> {
+fn handle_message(root: &Path, line: &str) -> Option<Value> {
     let Ok(message) = serde_json::from_str::<Value>(line) else {
         return Some(failure(Value::Null, PARSE_ERROR, "Message is not valid JSON"));
     };
@@ -179,27 +247,32 @@ fn handle_message(inbox: &Path, line: &str) -> Option<Value> {
     Some(match method {
         "initialize" => success(id, initialize(params)),
         "ping" => success(id, json!({})),
-        "tools/list" => success(id, json!({ "tools": [add_quiz_tool()] })),
-        "tools/call" if params["name"] == "add_quiz" => {
+        "tools/list" => success(id, json!({ "tools": [add_quiz_tool(), add_flashcards_tool()] })),
+        "tools/call" => {
+            let arguments = params["arguments"].clone();
+            let outcome = match params["name"].as_str() {
+                Some("add_quiz") => add_quiz(root, arguments),
+                Some("add_flashcards") => add_flashcards(root, arguments),
+                _ => return Some(failure(id, INVALID_PARAMS, "Unknown tool")),
+            };
             // Problems go back as a tool result, not a protocol error, so the AI can fix them.
-            let (text, is_error) = match add_quiz(inbox, params["arguments"].clone()) {
+            let (text, is_error) = match outcome {
                 Ok(text) => (text, false),
                 Err(text) => (text, true),
             };
             success(id, json!({ "content": [{ "type": "text", "text": text }], "isError": is_error }))
         }
-        "tools/call" => failure(id, INVALID_PARAMS, "Unknown tool"),
         _ => failure(id, METHOD_NOT_FOUND, "Method not found"),
     })
 }
 
-fn serve(inbox: &Path, input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
+fn serve(root: &Path, input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
     for line in input.lines() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
         }
-        if let Some(response) = handle_message(inbox, &line) {
+        if let Some(response) = handle_message(root, &line) {
             writeln!(output, "{response}")?;
             output.flush()?;
         }
@@ -208,22 +281,22 @@ fn serve(inbox: &Path, input: impl BufRead, mut output: impl Write) -> std::io::
 }
 
 pub fn run() -> Result<(), String> {
-    let inbox = quiz_inbox::inbox_dir()?;
-    serve(&inbox, std::io::stdin().lock(), std::io::stdout().lock())
+    let root = inbox::root()?;
+    serve(&root, std::io::stdin().lock(), std::io::stdout().lock())
         .map_err(|e| format!("Connection to the AI app failed: {e}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quiz_inbox::tests::TempInbox;
+    use crate::inbox::tests::TempInbox;
 
-    fn call(inbox: &Path, arguments: Value) -> Value {
+    fn call(root: &Path, tool: &str, arguments: Value) -> Value {
         let request = json!({
             "jsonrpc": "2.0", "id": 7, "method": "tools/call",
-            "params": { "name": "add_quiz", "arguments": arguments }
+            "params": { "name": tool, "arguments": arguments }
         });
-        handle_message(inbox, &request.to_string()).unwrap()
+        handle_message(root, &request.to_string()).unwrap()
     }
 
     fn arguments(second_is_correct: bool) -> Value {
@@ -275,12 +348,12 @@ mod tests {
     #[test]
     fn a_valid_quiz_reaches_the_inbox_with_option_ids() {
         let inbox = TempInbox::new();
-        let reply = call(&inbox.0, arguments(false));
+        let reply = call(&inbox.0, "add_quiz", arguments(false));
         assert_eq!(reply["result"]["isError"], false);
 
-        let drafts = quiz_inbox::list(&inbox.0).unwrap();
+        let drafts = inbox::list::<CreateQuizPayload>(&inbox.0).unwrap();
         assert_eq!(drafts.len(), 1);
-        let options = &drafts[0].quiz.questions[0].options;
+        let options = &drafts[0].content.questions[0].options;
         assert_eq!(options[0].option_id, "a");
         assert_eq!(options[1].option_id, "b");
     }
@@ -288,13 +361,38 @@ mod tests {
     #[test]
     fn a_bad_quiz_is_explained_and_not_stored() {
         let inbox = TempInbox::new();
-        let two_correct = call(&inbox.0, arguments(true));
+        let two_correct = call(&inbox.0, "add_quiz", arguments(true));
         assert_eq!(two_correct["result"]["isError"], true);
         let text = two_correct["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("Question 1"), "{text}");
 
-        let wrong_shape = call(&inbox.0, json!({ "title": "No questions" }));
+        let wrong_shape = call(&inbox.0, "add_quiz", json!({ "title": "No questions" }));
         assert_eq!(wrong_shape["result"]["isError"], true);
-        assert!(quiz_inbox::list(&inbox.0).unwrap().is_empty());
+        assert!(inbox::list::<CreateQuizPayload>(&inbox.0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn flashcards_are_trimmed_checked_and_stored() {
+        let inbox = TempInbox::new();
+        let card = |front: &str| json!({ "front": front, "back": " It moves ownership. " });
+
+        let repeated = json!({ "deckName": "Rust", "cards": [card("What is a move?"), card(" What is a move? ")] });
+        let reply = call(&inbox.0, "add_flashcards", repeated);
+        assert_eq!(reply["result"]["isError"], true);
+        assert!(inbox::list::<FlashcardSet>(&inbox.0).unwrap().is_empty());
+
+        let good = json!({ "deckName": " Rust ", "cards": [card(" What is a move? ")] });
+        assert_eq!(call(&inbox.0, "add_flashcards", good)["result"]["isError"], false);
+        let drafts = inbox::list::<FlashcardSet>(&inbox.0).unwrap();
+        assert_eq!(drafts[0].content.deck_name, "Rust");
+        assert_eq!(drafts[0].content.cards[0].front, "What is a move?");
+        assert_eq!(drafts[0].content.cards[0].back, "It moves ownership.");
+        assert!(inbox::list::<CreateQuizPayload>(&inbox.0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn unknown_tools_are_refused() {
+        let inbox = TempInbox::new();
+        assert_eq!(call(&inbox.0, "delete_deck", json!({}))["error"]["code"], INVALID_PARAMS);
     }
 }

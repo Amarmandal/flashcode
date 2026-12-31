@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { IconAlertCircle, IconPlus } from '@tabler/icons-react';
 import { NormalDeck } from '../types/normalDeck';
 import { NormalDeckForm } from '../components/normal-deck/NormalDeckForm';
+import { FlashcardInbox } from '../components/normal-deck/FlashcardInbox';
 import { NormalDeckList } from '../components/normal-deck/NormalDeckList';
 import { SuccessApiResponse } from '../types/successApiResponse';
 
@@ -119,6 +120,8 @@ export default function NormalDeckPage() {
             Create Deck
           </Button>
 } />
+
+        <FlashcardInbox decks={decks} onCardsAdded={fetchDecks} />
 
         <Box style={{ minHeight: '60vh' }}>
           {decks.length === 0 ? (

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Container, Stack, Title, Text, Button, Group, Card, Divider, Progress, Tooltip, Box,
+  Container, Stack, Title, Text, Button, Group, Card, Divider, Progress, Tooltip,
 } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -10,8 +10,8 @@ import {
 import { SuccessApiResponse } from '../types/successApiResponse';
 import { NormalCard, NormalQueuesResponse } from '../types/normalDeck';
 import { Congratulations } from '../components/common/Congratulations';
-import { MathText, MathHtml } from '../components/common/MathText';
-import styles from './NormalStudyPage.module.css';
+import { CardBack } from '../components/normal-deck/CardBack';
+import { MathText } from '../components/common/MathText';
 
 enum CardAnswer {
   Again = 'Again',
@@ -175,17 +175,7 @@ export default function NormalStudyPage() {
                 <Text size="xs" fw={700} c="dimmed" style={{ alignSelf: 'flex-start' }}>
                   ANSWER
                 </Text>
-                <Box>
-                  <MathHtml
-                    html={card.back}
-                    style={{
-                      fontSize: 15,
-                      lineHeight: 1.6,
-                      whiteSpace: 'pre-wrap',
-                    }}
-                    className={styles.cardBackContent}
-                  />
-                </Box>
+                <CardBack html={card.back} />
                 <Group justify="center" mt="md" gap="sm">
                   <Tooltip label="Press 1" withArrow>
                     <Button variant="outline" color="red" leftSection={<IconReload size={18} />} onClick={() => handleAnswer(CardAnswer.Again)}>
