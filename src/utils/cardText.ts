@@ -1,19 +1,33 @@
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+const codeSpan = '`[^`\\n]+`';
+const math = String.raw`\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]`;
+
+/**
+ * `**` is also an operator (2**3), an argument marker (**kwargs) and a wildcard (src/**), so bold must
+ * start after and end before something that cannot be part of code, with no other `**` in between.
+ * The first group is the character before it: a lookbehind would stop the app from loading in older
+ * versions of Safari's engine.
+ */
+const bold =
+  String.raw`(^|[^\w*)\]])\*\*(?=\*?[^\s*/])` +
+  `((?:${codeSpan}|[^\`\\n*]|\\*(?!\\*))*?(?:${codeSpan}|[^\\s*/\`])\\*?)` +
+  String.raw`\*\*(?![\w*([])`;
+
 /** Code, then marked math (kept as is for MathText), then bold. */
-const inlinePattern =
-  /`([^`\n]+)`|(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])|\*\*(\S|\S[^\n]*?\S)\*\*/g;
+const inlinePattern = new RegExp(`(${codeSpan})|(${math})|${bold}`, 'g');
 
 function inlineToHtml(text: string): string {
   let html = '';
   let cursor = 0;
   for (const match of text.matchAll(inlinePattern)) {
+    const [whole, code, formula, before, strong] = match;
     html += escapeHtml(text.slice(cursor, match.index));
-    if (match[1] !== undefined) html += `<code>${escapeHtml(match[1])}</code>`;
-    else if (match[2] !== undefined) html += escapeHtml(match[2]);
-    else html += `<strong>${inlineToHtml(match[3])}</strong>`;
-    cursor = match.index + match[0].length;
+    if (code !== undefined) html += `<code>${escapeHtml(code.slice(1, -1))}</code>`;
+    else if (formula !== undefined) html += escapeHtml(formula);
+    else html += `${escapeHtml(before)}<strong>${inlineToHtml(strong)}</strong>`;
+    cursor = match.index + whole.length;
   }
   return html + escapeHtml(text.slice(cursor));
 }
@@ -59,8 +73,12 @@ export function cardCode(text: string): string {
 
 /** Fronts are saved as plain text, but AI apps often add code and bold marks anyway. */
 export function cardFrontText(text: string): string {
-  return text.replace(inlinePattern, (whole, code?: string, _math?: string, bold?: string) =>
-    code ?? (bold === undefined ? whole : cardFrontText(bold))
+  return text.replace(
+    inlinePattern,
+    (whole: string, code?: string, _math?: string, before?: string, strong?: string) => {
+      if (code !== undefined) return code.slice(1, -1);
+      return strong === undefined ? whole : `${before}${cardFrontText(strong)}`;
+    }
   );
 }
 
