@@ -1,6 +1,6 @@
 mod commands;
 mod database;
-mod flashcard_inbox;
+mod card_inbox;
 mod inbox;
 mod mcp;
 mod models;
@@ -29,7 +29,7 @@ use commands::{
     restore_auth_session, update_session_duration, refresh_auth_session,
     create_quiz, get_all_quizzes, get_quiz, update_quiz, delete_quiz, import_quiz_from_json,
     get_inbox, accept_quiz_draft, discard_quiz_draft, accept_flashcard_draft, discard_flashcard_draft,
-    get_mcp_command_path,
+    accept_code_card_draft, discard_code_card_draft, get_mcp_command_path,
 };
 use database::DatabaseConnection;
 use models::{seconds_to_days, Flashcode};
@@ -199,6 +199,8 @@ pub fn run() {
             discard_quiz_draft,
             accept_flashcard_draft,
             discard_flashcard_draft,
+            accept_code_card_draft,
+            discard_code_card_draft,
             get_mcp_command_path,
         ])
         .run(tauri::generate_context!())

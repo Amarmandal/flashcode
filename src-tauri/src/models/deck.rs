@@ -1,5 +1,5 @@
 use crate::DatabaseConnection;
-use rusqlite::{params, Error};
+use rusqlite::{params, Connection, Error};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -20,8 +20,10 @@ pub struct Deck {
 
 impl Deck {
     pub fn create(db: &DatabaseConnection, name: &str) -> Result<Self, String> {
-        let conn = db.get_connection();
+        Self::insert(db.get_connection(), name)
+    }
 
+    pub fn insert(conn: &Connection, name: &str) -> Result<Self, String> {
         let res: Result<usize, Error> =
             conn.execute("INSERT INTO decks (name) VALUES (?1)", params![name]);
 

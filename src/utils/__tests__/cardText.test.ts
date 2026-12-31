@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { renderMathInHtml } from '../../components/common/MathText';
-import { cardFrontText, cardTextToHtml } from '../cardText';
+import { cardCode, cardFrontText, cardTextToHtml } from '../cardText';
 
 describe('cardTextToHtml', () => {
   it('never lets HTML through', () => {
@@ -41,5 +41,17 @@ describe('cardFrontText', () => {
   it('removes code and bold marks but keeps math and operators', () => {
     expect(cardFrontText('What does **`list.append(x)`** do in $O(1)$?')).toBe('What does list.append(x) do in $O(1)$?');
     expect(cardFrontText('What is 2 ** 3 ** 2?')).toBe('What is 2 ** 3 ** 2?');
+  });
+});
+
+describe('cardCode', () => {
+  it('removes a surrounding fence and blank lines but keeps indentation', () => {
+    expect(cardCode('```python\nfor x in xs:\n    print(x)\n```\n')).toBe('for x in xs:\n    print(x)');
+    expect(cardCode('\n  \n    a = 1\r\n    b = 2\n\n')).toBe('    a = 1\n    b = 2');
+  });
+
+  it('leaves backticks inside the code alone', () => {
+    const code = 'const s = `a ${b}`;\nconst f = "```";';
+    expect(cardCode(code)).toBe(code);
   });
 });

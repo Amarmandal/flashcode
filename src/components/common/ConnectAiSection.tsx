@@ -106,8 +106,8 @@ export const ConnectAiSection: React.FC = () => {
         </Group>
 
         <Text size="xs" c="dimmed">
-          Set this up once, then ask your AI app to make a quiz or flashcards and add them to Flashcode. They wait on the
-          Quizzes or Flashcards page until you review them. The AI app can only send new content; it can&apos;t read or
+          Set this up once, then ask your AI app to make a quiz, flashcards or code cards and add them to Flashcode.
+          They wait on the Quizzes, Flashcards or Code decks page until you review them. The AI app can only send new content; it can&apos;t read or
           change anything in Flashcode.
         </Text>
 

@@ -50,6 +50,13 @@ function blocksToHtml(text: string): string {
   return html;
 }
 
+/** AI apps sometimes wrap code in a Markdown fence, which would end up on the card. */
+export function cardCode(text: string): string {
+  const code = text.replace(/\r\n?/g, '\n');
+  const fenced = /^\s*```[^\n`]*\n([\s\S]*?)\n?[ \t]*```\s*$/.exec(code);
+  return (fenced ? fenced[1] : code).replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+}
+
 /** Fronts are saved as plain text, but AI apps often add code and bold marks anyway. */
 export function cardFrontText(text: string): string {
   return text.replace(inlinePattern, (whole, code?: string, _math?: string, bold?: string) =>

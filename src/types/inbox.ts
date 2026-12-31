@@ -12,15 +12,21 @@ export interface Flashcard {
   back: string;
 }
 
-export interface FlashcardSet {
+export interface CodeCard {
+  front: string;
+  code: string;
+  language: string;
+}
+
+export interface CardSet<T> {
   /** Suggested by the AI app, which cannot see the user's decks. */
   deckName: string;
-  cards: Flashcard[];
+  cards: T[];
 }
 
 export type DeckChoice = { existing: number } | { new: string };
 
-export interface AddedFlashcards {
+export interface AddedCards {
   deckName: string;
   added: number;
   skipped: number;
@@ -28,5 +34,6 @@ export interface AddedFlashcards {
 
 export interface Inbox {
   quizzes: Draft<CreateQuizPayload>[];
-  flashcards: Draft<FlashcardSet>[];
+  flashcards: Draft<CardSet<Flashcard>>[];
+  codeCards: Draft<CardSet<CodeCard>>[];
 }

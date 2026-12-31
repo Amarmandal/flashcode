@@ -31,8 +31,8 @@ export const Layout = () => {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const { user, daysRemaining } = useAuth();
   const { isBackingUp } = useStorage();
-  const { quizzes, flashcards } = useInbox();
-  const toReview: Record<string, number> = { '/quiz': quizzes.length, '/normal-deck': flashcards.length };
+  const { quizzes, flashcards, codeCards } = useInbox();
+  const toReview: Record<string, number> = { '/': codeCards.length, '/normal-deck': flashcards.length, '/quiz': quizzes.length };
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   const isStudyMode = pathname.endsWith('/study-now') || pathname.endsWith('/study') || pathname.startsWith('/quiz/take/') || pathname.startsWith('/quiz/results/');

@@ -1,4 +1,4 @@
-//! A small MCP server that lets AI apps send quizzes and flashcards to the inbox.
+//! A small MCP server that lets AI apps send quizzes and cards to the inbox.
 //!
 //! AI apps start this executable with `--mcp` and exchange one JSON-RPC message
 //! per line over stdin and stdout. Nothing else may be printed to stdout.
@@ -10,7 +10,7 @@ use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::{json, Value};
 
 use crate::commands::{CreateOptionPayload, CreateQuestionPayload, CreateQuizPayload};
-use crate::flashcard_inbox::{Flashcard, FlashcardSet, MAX_CARDS};
+use crate::card_inbox::{CardSet, CodeCard, Flashcard, LANGUAGES, MAX_CARDS};
 use crate::inbox::{self, Draft, InboxItem};
 use crate::quiz_inbox::{MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS};
 
@@ -79,6 +79,23 @@ fn option_id(index: usize) -> String {
     }
 }
 
+/// Every tool only adds to the inbox.
+fn annotations() -> Value {
+    json!({
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+    })
+}
+
+fn deck_name_schema() -> Value {
+    json!({
+        "type": "string",
+        "description": "The deck the user named, or else a short topic name. Only a suggestion: the user chooses the deck."
+    })
+}
+
 fn add_quiz_tool() -> Value {
     json!({
         "name": "add_quiz",
@@ -121,12 +138,7 @@ fn add_quiz_tool() -> Value {
             },
             "required": ["title", "questions"]
         },
-        "annotations": {
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "idempotentHint": false,
-            "openWorldHint": false
-        }
+        "annotations": annotations()
     })
 }
 
@@ -134,14 +146,11 @@ fn add_flashcards_tool() -> Value {
     json!({
         "name": "add_flashcards",
         "title": "Add flashcards to Flashcode",
-        "description": "Send finished flashcards to the user's Flashcode app. They go to an inbox where the user picks a deck and reviews them before they are saved, so call this once with all the cards. Test one idea per card, and make the front specific enough to have one clear answer. Put math in LaTeX between $ signs.",
+        "description": "Send finished question-and-answer flashcards to the user's Flashcode app. When the user asks for code cards, or wants to practice writing code, use add_code_cards instead. They go to an inbox where the user picks a deck and reviews them before they are saved, so call this once with all the cards. Test one idea per card, and make the front specific enough to have one clear answer. Put math in LaTeX between $ signs.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "deckName": {
-                    "type": "string",
-                    "description": "The deck the user named, or else a short topic name. Only a suggestion: the user chooses the deck."
-                },
+                "deckName": deck_name_schema(),
                 "cards": {
                     "type": "array",
                     "minItems": 1,
@@ -161,12 +170,37 @@ fn add_flashcards_tool() -> Value {
             },
             "required": ["deckName", "cards"]
         },
-        "annotations": {
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "idempotentHint": false,
-            "openWorldHint": false
-        }
+        "annotations": annotations()
+    })
+}
+
+fn add_code_cards_tool() -> Value {
+    json!({
+        "name": "add_code_cards",
+        "title": "Add code cards to Flashcode",
+        "description": "Send finished code cards to the user's Flashcode app. The front asks for a piece of code, the user recalls it, and the back shows only code. They go to an inbox where the user picks a deck and reviews them before they are saved, so call this once with all the cards. Test one idea per card, keep the code short enough to recall, and make sure it is correct.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "deckName": deck_name_schema(),
+                "cards": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": MAX_CARDS,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "front": { "type": "string", "description": "What to write, as plain text without Markdown or LaTeX, e.g. Reverse a list in place" },
+                            "code": { "type": "string", "description": "Only the code, with line breaks and indentation, without a Markdown fence. Put any explanation in short code comments." },
+                            "language": { "type": "string", "enum": LANGUAGES }
+                        },
+                        "required": ["front", "code", "language"]
+                    }
+                }
+            },
+            "required": ["deckName", "cards"]
+        },
+        "annotations": annotations()
     })
 }
 
@@ -193,22 +227,28 @@ fn add_quiz(root: &Path, arguments: Value) -> Result<String, String> {
 }
 
 fn add_flashcards(root: &Path, arguments: Value) -> Result<String, String> {
-    let input: FlashcardSet = parse(arguments)?;
-    let set = FlashcardSet {
-        deck_name: input.deck_name.trim().to_string(),
-        cards: input
-            .cards
-            .into_iter()
-            .map(|card| Flashcard {
-                front: card.front.trim().to_string(),
-                back: card.back.trim().to_string(),
-            })
-            .collect(),
-    };
-    let set = send(root, set)?.content;
+    let mut set: CardSet<Flashcard> = parse(arguments)?;
+    set.deck_name = set.deck_name.trim().to_string();
+    for card in &mut set.cards {
+        card.front = card.front.trim().to_string();
+        card.back = card.back.trim().to_string();
+    }
+    let count = send(root, set)?.content.cards.len();
     Ok(format!(
-        "Sent {} flashcards to the Flashcode inbox. They are not saved yet: the user opens the Flashcards page in Flashcode, picks a deck and adds them.",
-        set.cards.len()
+        "Sent {count} flashcards to the Flashcode inbox. They are not saved yet: the user opens the Flashcards page in Flashcode, picks a deck and adds them."
+    ))
+}
+
+fn add_code_cards(root: &Path, arguments: Value) -> Result<String, String> {
+    let mut set: CardSet<CodeCard> = parse(arguments)?;
+    set.deck_name = set.deck_name.trim().to_string();
+    for card in &mut set.cards {
+        card.front = card.front.trim().to_string();
+        card.language = card.language.trim().to_lowercase();
+    }
+    let count = send(root, set)?.content.cards.len();
+    Ok(format!(
+        "Sent {count} code cards to the Flashcode inbox. They are not saved yet: the user opens the Code decks page in Flashcode, picks a deck and adds them."
     ))
 }
 
@@ -247,12 +287,13 @@ fn handle_message(root: &Path, line: &str) -> Option<Value> {
     Some(match method {
         "initialize" => success(id, initialize(params)),
         "ping" => success(id, json!({})),
-        "tools/list" => success(id, json!({ "tools": [add_quiz_tool(), add_flashcards_tool()] })),
+        "tools/list" => success(id, json!({ "tools": [add_quiz_tool(), add_flashcards_tool(), add_code_cards_tool()] })),
         "tools/call" => {
             let arguments = params["arguments"].clone();
             let outcome = match params["name"].as_str() {
                 Some("add_quiz") => add_quiz(root, arguments),
                 Some("add_flashcards") => add_flashcards(root, arguments),
+                Some("add_code_cards") => add_code_cards(root, arguments),
                 _ => return Some(failure(id, INVALID_PARAMS, "Unknown tool")),
             };
             // Problems go back as a tool result, not a protocol error, so the AI can fix them.
@@ -379,15 +420,33 @@ mod tests {
         let repeated = json!({ "deckName": "Rust", "cards": [card("What is a move?"), card(" What is a move? ")] });
         let reply = call(&inbox.0, "add_flashcards", repeated);
         assert_eq!(reply["result"]["isError"], true);
-        assert!(inbox::list::<FlashcardSet>(&inbox.0).unwrap().is_empty());
+        assert!(inbox::list::<CardSet<Flashcard>>(&inbox.0).unwrap().is_empty());
 
         let good = json!({ "deckName": " Rust ", "cards": [card(" What is a move? ")] });
         assert_eq!(call(&inbox.0, "add_flashcards", good)["result"]["isError"], false);
-        let drafts = inbox::list::<FlashcardSet>(&inbox.0).unwrap();
+        let drafts = inbox::list::<CardSet<Flashcard>>(&inbox.0).unwrap();
         assert_eq!(drafts[0].content.deck_name, "Rust");
         assert_eq!(drafts[0].content.cards[0].front, "What is a move?");
         assert_eq!(drafts[0].content.cards[0].back, "It moves ownership.");
         assert!(inbox::list::<CreateQuizPayload>(&inbox.0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn code_cards_keep_their_indentation() {
+        let inbox = TempInbox::new();
+        let cards = |language: &str| {
+            json!({ "deckName": "Python", "cards": [{ "front": " Loop ", "code": "    for x in xs:\n        print(x)", "language": language }] })
+        };
+
+        let refused = call(&inbox.0, "add_code_cards", cards("cobol"));
+        assert_eq!(refused["result"]["isError"], true);
+        assert!(refused["result"]["content"][0]["text"].as_str().unwrap().contains("python"));
+
+        assert_eq!(call(&inbox.0, "add_code_cards", cards("Python"))["result"]["isError"], false);
+        let drafts = inbox::list::<CardSet<CodeCard>>(&inbox.0).unwrap();
+        let card = &drafts[0].content.cards[0];
+        assert_eq!((card.front.as_str(), card.language.as_str()), ("Loop", "python"));
+        assert_eq!(card.code, "    for x in xs:\n        print(x)");
     }
 
     #[test]

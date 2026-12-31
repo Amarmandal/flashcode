@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use std::time::SystemTime;
 
-use rusqlite::{params, Error};
+use rusqlite::{params, Connection, Error};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -57,7 +57,17 @@ impl Flashcode {
         language: &str,
         is_reversed: bool,
     ) -> Result<Self, Error> {
-        let conn = db.get_connection();
+        Self::insert(db.get_connection(), front, back, deck_id, language, is_reversed)
+    }
+
+    pub fn insert(
+        conn: &Connection,
+        front: &str,
+        back: &str,
+        deck_id: i64,
+        language: &str,
+        is_reversed: bool,
+    ) -> Result<Self, Error> {
         let new_flashcode = Flashcode {
             id: conn.last_insert_rowid(),
             front: front.to_string(),

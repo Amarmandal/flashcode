@@ -1,20 +1,22 @@
 import React, { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { notifications } from '@mantine/notifications';
-import { AddedFlashcards, DeckChoice, Draft, Flashcard, FlashcardSet, Inbox } from '../types/inbox';
+import { AddedCards, CardSet, CodeCard, DeckChoice, Draft, Flashcard, Inbox } from '../types/inbox';
 import { CreateQuizPayload, QuizWithQuestions } from '../types/quiz';
 import { SuccessApiResponse } from '../types/successApiResponse';
 
 /** AI apps send content as files written by another process, so the inbox is checked regularly. */
 const CHECK_INTERVAL_MS = 5000;
 
-const EMPTY_INBOX: Inbox = { quizzes: [], flashcards: [] };
+const EMPTY_INBOX: Inbox = { quizzes: [], flashcards: [], codeCards: [] };
 
 interface InboxContextType extends Inbox {
   acceptQuiz: (id: string) => Promise<void>;
   discardQuiz: (id: string) => Promise<void>;
-  acceptFlashcards: (id: string, deck: DeckChoice, cards: Flashcard[]) => Promise<AddedFlashcards>;
+  acceptFlashcards: (id: string, deck: DeckChoice, cards: Flashcard[]) => Promise<AddedCards>;
   discardFlashcards: (id: string) => Promise<void>;
+  acceptCodeCards: (id: string, deck: DeckChoice, cards: CodeCard[]) => Promise<AddedCards>;
+  discardCodeCards: (id: string) => Promise<void>;
 }
 
 const InboxContext = createContext<InboxContextType | undefined>(undefined);
@@ -24,8 +26,13 @@ export const questionCount = (quiz: CreateQuizPayload): string =>
 
 export const cardCount = (count: number): string => `${count} ${count === 1 ? 'card' : 'cards'}`;
 
-const draftIds = ({ quizzes, flashcards }: Inbox): string =>
-  [...quizzes, ...flashcards].map((draft) => draft.id).join();
+const describeCards =
+  (page: string) =>
+  <T,>({ deckName, cards }: CardSet<T>): string =>
+    `${deckName} (${cardCount(cards.length)}) is waiting on the ${page} page.`;
+
+const draftIds = ({ quizzes, flashcards, codeCards }: Inbox): string =>
+  [...quizzes, ...flashcards, ...codeCards].map((draft) => draft.id).join();
 
 export const InboxProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [inbox, setInbox] = useState<Inbox>(EMPTY_INBOX);
@@ -49,11 +56,8 @@ export const InboxProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         'New quiz to review',
         (quiz) => `${quiz.title} (${questionCount(quiz)}) is waiting on the Quizzes page.`
       );
-      announce(
-        next.flashcards,
-        'New flashcards to review',
-        (set: FlashcardSet) => `${set.deckName} (${cardCount(set.cards.length)}) is waiting on the Flashcards page.`
-      );
+      announce(next.flashcards, 'New flashcards to review', describeCards('Flashcards'));
+      announce(next.codeCards, 'New code cards to review', describeCards('Code decks'));
 
       // Keep the same object when nothing changed, so regular checks do not re-render the app
       setInbox((prev) => (draftIds(prev) === draftIds(next) ? prev : next));
@@ -90,7 +94,7 @@ export const InboxProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const acceptFlashcards = useCallback(
     async (id: string, deck: DeckChoice, cards: Flashcard[]) => {
-      const res = await invoke<SuccessApiResponse<AddedFlashcards>>('accept_flashcard_draft', { id, deck, cards });
+      const res = await invoke<SuccessApiResponse<AddedCards>>('accept_flashcard_draft', { id, deck, cards });
       await refresh();
       return res.data;
     },
@@ -105,8 +109,35 @@ export const InboxProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [refresh]
   );
 
+  const acceptCodeCards = useCallback(
+    async (id: string, deck: DeckChoice, cards: CodeCard[]) => {
+      const res = await invoke<SuccessApiResponse<AddedCards>>('accept_code_card_draft', { id, deck, cards });
+      await refresh();
+      return res.data;
+    },
+    [refresh]
+  );
+
+  const discardCodeCards = useCallback(
+    async (id: string) => {
+      await invoke<SuccessApiResponse<string>>('discard_code_card_draft', { id });
+      await refresh();
+    },
+    [refresh]
+  );
+
   return (
-    <InboxContext.Provider value={{ ...inbox, acceptQuiz, discardQuiz, acceptFlashcards, discardFlashcards }}>
+    <InboxContext.Provider
+      value={{
+        ...inbox,
+        acceptQuiz,
+        discardQuiz,
+        acceptFlashcards,
+        discardFlashcards,
+        acceptCodeCards,
+        discardCodeCards,
+      }}
+    >
       {children}
     </InboxContext.Provider>
   );
