@@ -19,24 +19,11 @@ interface TextSegment {
   display?: boolean;
 }
 
-const explicitMathPattern = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
-const bareMathPatterns = [
-  /\\[A-Za-z]+(?:_(?:\{[^{}]*\}|[A-Za-z0-9]+)|\^(?:\{[^{}]*\}|[A-Za-z0-9]+))*/g,
-  /[A-Za-z][A-Za-z0-9]*['′]*(?:(?:_(?:\{[^{}]*\}|[A-Za-z0-9]+))|(?:\^(?:\{[^{}]*\}|[A-Za-z0-9]+))|\([^()\n]*\))+/g,
-  /\b[A-Za-z][A-Za-z0-9]*\s*(?:>=|<=|!=|=|>|<)\s*(?:-?\d+(?:\.\d+)?|[A-Za-z][A-Za-z0-9]*)/g,
-];
+/** Only marked math is rendered: $...$, \(...\), $$...$$ or \[...\]. Unmarked text may be code. */
+const mathPattern = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
 
 const SKIP_HTML_TAGS = new Set(['CODE', 'PRE', 'SCRIPT', 'STYLE', 'TEXTAREA']);
 const HTML_TAG_PATTERN = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i;
-
-function normalizeLegacyMath(expression: string): string {
-  return expression
-    .replace(/\b(sum|prod|lim)_(?=\{)/g, '\\$1_')
-    .replace(/\b(sum|prod|lim)\^(?=\{)/g, '\\$1^')
-    .replace(/>=/g, ' \\ge ')
-    .replace(/<=/g, ' \\le ')
-    .replace(/!=/g, ' \\ne ');
-}
 
 function escapeHtml(text: string): string {
   return text
@@ -45,47 +32,20 @@ function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;');
 }
 
-function splitBareMath(text: string): TextSegment[] {
-  const matches: Array<{ start: number; end: number; value: string }> = [];
-
-  for (const pattern of bareMathPatterns) {
-    pattern.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = pattern.exec(text)) !== null) {
-      matches.push({ start: match.index, end: match.index + match[0].length, value: match[0] });
-      if (match[0].length === 0) pattern.lastIndex += 1;
-    }
-  }
-
-  matches.sort((a, b) => a.start - b.start || b.end - a.end);
-  const segments: TextSegment[] = [];
-  let cursor = 0;
-
-  for (const match of matches) {
-    if (match.start < cursor) continue;
-    if (match.start > cursor) segments.push({ value: text.slice(cursor, match.start), isMath: false });
-    segments.push({ value: normalizeLegacyMath(match.value), isMath: true });
-    cursor = match.end;
-  }
-
-  if (cursor < text.length) segments.push({ value: text.slice(cursor), isMath: false });
-  return segments.length > 0 ? segments : [{ value: text, isMath: false }];
-}
-
 export function parseMathText(text: string): TextSegment[] {
   const segments: TextSegment[] = [];
   let cursor = 0;
-  explicitMathPattern.lastIndex = 0;
+  mathPattern.lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = explicitMathPattern.exec(text)) !== null) {
-    if (match.index > cursor) segments.push(...splitBareMath(text.slice(cursor, match.index)));
+  while ((match = mathPattern.exec(text)) !== null) {
+    if (match.index > cursor) segments.push({ value: text.slice(cursor, match.index), isMath: false });
     const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
     segments.push({ value, isMath: true, display: Boolean(match[1] || match[4]) });
     cursor = match.index + match[0].length;
   }
 
-  if (cursor < text.length) segments.push(...splitBareMath(text.slice(cursor)));
+  if (cursor < text.length) segments.push({ value: text.slice(cursor), isMath: false });
   return segments.length > 0 ? segments : [{ value: text, isMath: false }];
 }
 
