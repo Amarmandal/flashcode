@@ -7,7 +7,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use v_htmlescape::escape;
 
-use crate::inbox::{self, InboxItem};
+use crate::inbox::{self, too_long, InboxItem, MAX_LONG_TEXT, MAX_NAME, MAX_SHORT_TEXT};
 use crate::models::{Deck, Flashcode, NormalCard, NormalDeck};
 
 pub const MAX_CARDS: usize = 200;
@@ -24,7 +24,9 @@ pub trait Card: Serialize + DeserializeOwned {
     const CARD_TABLE: &'static str;
 
     fn front(&self) -> &str;
-    /// What is wrong with everything but the front, e.g. "has no back".
+    /// The answer, and what to call it in messages.
+    fn back(&self) -> (&'static str, &str);
+    /// What else is wrong with the card, e.g. "has no back".
     fn problems(&self) -> Vec<String>;
     fn create_deck(conn: &Connection, name: &str) -> Result<i64, String>;
     fn insert(&self, conn: &Connection, deck_id: i64) -> Result<(), String>;
@@ -44,6 +46,10 @@ impl Card for Flashcard {
 
     fn front(&self) -> &str {
         &self.front
+    }
+
+    fn back(&self) -> (&'static str, &str) {
+        ("back", &self.back)
     }
 
     fn problems(&self) -> Vec<String> {
@@ -75,6 +81,10 @@ impl Card for CodeCard {
         &self.front
     }
 
+    fn back(&self) -> (&'static str, &str) {
+        ("code", &self.code)
+    }
+
     fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         if self.code.trim().is_empty() {
@@ -82,7 +92,7 @@ impl Card for CodeCard {
         }
         if !LANGUAGES.contains(&self.language.as_str()) {
             problems.push(format!(
-                "has the language \"{}\"; use one of: {}",
+                "has the language \"{:.40}\"; use one of: {}",
                 self.language,
                 LANGUAGES.join(", ")
             ));
@@ -136,6 +146,7 @@ impl<C: Card> InboxItem for CardSet<C> {
         if self.deck_name.trim().is_empty() {
             problems.push("The cards need a deck name.".to_string());
         }
+        problems.extend(too_long("The deck name", &self.deck_name, MAX_NAME));
         if self.cards.is_empty() {
             problems.push("There must be at least one card.".to_string());
         }
@@ -157,6 +168,9 @@ impl<C: Card> InboxItem for CardSet<C> {
             } else {
                 first_use.insert(front, number);
             }
+            problems.extend(too_long(&format!("Card {number}'s front"), front, MAX_SHORT_TEXT));
+            let (name, back) = card.back();
+            problems.extend(too_long(&format!("Card {number}'s {name}"), back, MAX_LONG_TEXT));
             problems.extend(card.problems().iter().map(|problem| format!("Card {number} {problem}.")));
         }
 
@@ -308,6 +322,28 @@ mod tests {
         assert!(set(vec![code_card("a")]).validate().is_ok());
         let bad = set(vec![CodeCard { front: "a".into(), code: "\n".into(), language: "cobol".into() }]);
         assert_eq!(bad.validate().unwrap_err().len(), 2);
+    }
+
+    #[test]
+    fn limits_how_long_each_text_can_be() {
+        // Characters, not bytes
+        let mut card = code_card(&"é".repeat(MAX_SHORT_TEXT));
+        card.code = "é".repeat(MAX_LONG_TEXT);
+        let mut cards = set(vec![card]);
+        cards.deck_name = "é".repeat(MAX_NAME);
+        assert!(cards.validate().is_ok());
+
+        cards.deck_name.push('x');
+        cards.cards[0].front.push('x');
+        cards.cards[0].code.push('x');
+        assert_eq!(
+            cards.validate().unwrap_err(),
+            [
+                "The deck name has 201 characters; the limit is 200.",
+                "Card 1's front has 2001 characters; the limit is 2000.",
+                "Card 1's code has 20001 characters; the limit is 20000.",
+            ]
+        );
     }
 
     #[test]
