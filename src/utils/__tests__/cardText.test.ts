@@ -37,6 +37,47 @@ describe('cardTextToHtml', () => {
   });
 });
 
+describe('double stars', () => {
+  it('are kept when they are code', () => {
+    const code = [
+      'f(*args, **kwargs) and g(**opts)',
+      '2**3 and 4**5',
+      'x**2 + y**2 = z**2',
+      '(a)**(b) or x[i]**(n) or y[i]**n',
+      '{**a, **b} or {**a,**b} or dict(**a)**2',
+      'src/**/*.ts and test/**/*.ts, or a/**, b/**',
+      'int **p, char **q; int **',
+      'The password is *****',
+      '2 ** 3 ** 2',
+      '**kwargs',
+    ];
+    for (const text of code) {
+      expect(cardFrontText(text)).toBe(text);
+      const shown = document.createElement('div');
+      shown.innerHTML = cardTextToHtml(text);
+      expect(shown.textContent).toBe(text);
+      expect(shown.querySelector('strong')).toBeNull();
+    }
+    expect(cardFrontText('What does **kwargs do, and `**`?')).toBe('What does **kwargs do, and **?');
+  });
+
+  it('still make text bold', () => {
+    const cases: [string, string][] = [
+      ['**Bold**', '<strong>Bold</strong>'],
+      ['(**one**, **two words**).', '(<strong>one</strong>, <strong>two words</strong>).'],
+      ['**Time**/**Space**: **O(n)**!', '<strong>Time</strong>/<strong>Space</strong>: <strong>O(n)</strong>!'],
+      ['"**a**"—**b**', '&quot;<strong>a</strong>&quot;—<strong>b</strong>'],
+      ['这是**粗体**文字', '这是<strong>粗体</strong>文字'],
+      ['**use `a**b` here**', '<strong>use <code>a**b</code> here</strong>'],
+      ['***both***', '<strong>*both*</strong>'],
+      ['2**3 is **8**', '2**3 is <strong>8</strong>'],
+      ['Pass **kwargs or **nothing** here', 'Pass **kwargs or <strong>nothing</strong> here'],
+      ['f(**kw) is **not** g(**kw)', 'f(**kw) is <strong>not</strong> g(**kw)'],
+    ];
+    for (const [text, html] of cases) expect(cardTextToHtml(text)).toBe(`<p>${html}</p>`);
+  });
+});
+
 describe('cardFrontText', () => {
   it('removes code and bold marks but keeps math and operators', () => {
     expect(cardFrontText('What does **`list.append(x)`** do in $O(1)$?')).toBe('What does list.append(x) do in $O(1)$?');
