@@ -38,7 +38,7 @@ export const QuizInbox: React.FC<QuizInboxProps> = ({ onQuizAdded }) => {
               )}
               {question.options.map((option) => (
                 <Group key={option.optionId} gap="xs" wrap="nowrap" align="flex-start">
-                  <Box w={18} pt={2} lh={0} c="teal">
+                  <Box w={18} flex="none" pt={2} lh={0} c="teal">
                     {option.isCorrect && <IconCheck size={16} aria-label="Correct answer" />}
                   </Box>
                   <Text size="sm" fw={option.isCorrect ? 600 : 400}>
