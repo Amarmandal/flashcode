@@ -275,9 +275,9 @@ fn initialize(params: &Value) -> Value {
 }
 
 /// Returns `None` for notifications, which must not be answered.
-fn handle_message(root: &Path, line: &str) -> Option<Value> {
-    let Ok(message) = serde_json::from_str::<Value>(line) else {
-        return Some(failure(Value::Null, PARSE_ERROR, "Message is not valid JSON"));
+fn handle_message(root: &Path, line: &[u8]) -> Option<Value> {
+    let Ok(message) = serde_json::from_slice::<Value>(line) else {
+        return Some(failure(Value::Null, PARSE_ERROR, "Message is not valid UTF-8 JSON"));
     };
     let Some(method) = message["method"].as_str() else {
         return Some(failure(Value::Null, INVALID_REQUEST, "Message has no method"));
@@ -309,9 +309,10 @@ fn handle_message(root: &Path, line: &str) -> Option<Value> {
 }
 
 fn serve(root: &Path, input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
-    for line in input.lines() {
+    // Bytes, not `lines()`, which fails on text that is not UTF-8 and would end the connection.
+    for line in input.split(b'\n') {
         let line = line?;
-        if line.trim().is_empty() {
+        if line.trim_ascii().is_empty() {
             continue;
         }
         if let Some(response) = handle_message(root, &line) {
@@ -338,7 +339,7 @@ mod tests {
             "jsonrpc": "2.0", "id": 7, "method": "tools/call",
             "params": { "name": tool, "arguments": arguments }
         });
-        handle_message(root, &request.to_string()).unwrap()
+        handle_message(root, request.to_string().as_bytes()).unwrap()
     }
 
     fn arguments(second_is_correct: bool) -> Value {
@@ -379,6 +380,28 @@ mod tests {
         assert_eq!(replies[1]["result"]["tools"][0]["name"], "add_quiz");
         assert_eq!(replies[2]["error"]["code"], METHOD_NOT_FOUND);
         assert_eq!(replies[3]["error"]["code"], PARSE_ERROR);
+    }
+
+    #[test]
+    fn keeps_running_after_a_badly_encoded_message() {
+        let inbox = TempInbox::new();
+        let input = [
+            &b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"text\":\"\xff\"}}\n"[..],
+            b"\xff\xfe\n \r\n",
+            b"{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\r\n",
+        ]
+        .concat();
+        let mut output = Vec::new();
+        serve(&inbox.0, &input[..], &mut output).unwrap();
+
+        let replies: Vec<Value> = serde_json::Deserializer::from_slice(&output)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(replies.len(), 3);
+        assert_eq!(replies[0]["error"]["code"], PARSE_ERROR);
+        assert_eq!(replies[1]["error"]["code"], PARSE_ERROR);
+        assert_eq!(replies[2], success(json!(2), json!({})));
     }
 
     #[test]
