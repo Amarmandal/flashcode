@@ -55,10 +55,3 @@ export interface QuizResult {
   correctAnswers: number;
   score: number;
 }
-
-/** A quiz sent by an AI app, waiting for the user to review it. */
-export interface QuizDraft {
-  id: string;
-  receivedAt: string;
-  quiz: CreateQuizPayload;
-}

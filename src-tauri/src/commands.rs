@@ -11,7 +11,9 @@ use crate::models::{
     QuizOption, QuizQuestion, QuizWithQuestions, SearchResult, Snippet, SnippetFolder,
     SnippetQueryParams,
 };
-use crate::quiz_inbox::{self, QuizDraft};
+use crate::card_inbox::{self, AddedCards, CardSet, CodeCard, DeckChoice, Flashcard};
+use crate::inbox::{self, Draft};
+use crate::quiz_inbox;
 use crate::responses::{
     DeckWithCount, ErrorResponse, SuccessResponse, SuccessResponseWithCount, TodayQueuesResponse,
 };
@@ -1327,13 +1329,29 @@ pub async fn import_quiz_from_json(
     create_quiz(state, payload).await
 }
 
-// ===== Quiz Inbox Commands =====
+// ===== AI Inbox Commands =====
+
+/// Everything AI apps have sent that the user has not reviewed yet.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Inbox {
+    pub quizzes: Vec<Draft<CreateQuizPayload>>,
+    pub flashcards: Vec<Draft<CardSet<Flashcard>>>,
+    pub code_cards: Vec<Draft<CardSet<CodeCard>>>,
+}
 
 #[tauri::command]
-pub async fn get_quiz_inbox() -> Result<SuccessResponse<Vec<QuizDraft>>, ErrorResponse> {
-    quiz_inbox::inbox_dir()
-        .and_then(|dir| quiz_inbox::list(&dir))
-        .map(|drafts| SuccessResponse::new("Quiz inbox retrieved successfully".into(), drafts))
+pub async fn get_inbox() -> Result<SuccessResponse<Inbox>, ErrorResponse> {
+    let read = || -> Result<Inbox, String> {
+        let root = inbox::root()?;
+        Ok(Inbox {
+            quizzes: inbox::list(&root)?,
+            flashcards: inbox::list(&root)?,
+            code_cards: inbox::list(&root)?,
+        })
+    };
+    read()
+        .map(|inbox| SuccessResponse::new("Inbox retrieved successfully".into(), inbox))
         .map_err(ErrorResponse::new)
 }
 
@@ -1343,7 +1361,7 @@ pub async fn accept_quiz_draft(
     id: String,
 ) -> Result<SuccessResponse<QuizWithQuestions>, ErrorResponse> {
     run_db_operation(&state.db, move |db| {
-        quiz_inbox::accept(&quiz_inbox::inbox_dir()?, &id, db.get_connection())
+        quiz_inbox::accept(&inbox::root()?, &id, db.get_connection())
             .map(|quiz| SuccessResponse::new("Quiz added successfully".into(), quiz))
     })
     .await
@@ -1351,9 +1369,55 @@ pub async fn accept_quiz_draft(
 
 #[tauri::command]
 pub async fn discard_quiz_draft(id: String) -> Result<SuccessResponse<String>, ErrorResponse> {
-    quiz_inbox::inbox_dir()
-        .and_then(|dir| quiz_inbox::remove(&dir, &id))
+    inbox::root()
+        .and_then(|root| inbox::remove::<CreateQuizPayload>(&root, &id))
         .map(|_| SuccessResponse::new("Quiz draft discarded".into(), id))
+        .map_err(ErrorResponse::new)
+}
+
+/// `cards` are the ones the user kept, with the back as HTML like every saved card.
+#[tauri::command]
+pub async fn accept_flashcard_draft(
+    state: State<'_, AppState>,
+    id: String,
+    deck: DeckChoice,
+    cards: Vec<Flashcard>,
+) -> Result<SuccessResponse<AddedCards>, ErrorResponse> {
+    run_db_operation(&state.db, move |db| {
+        card_inbox::accept(&inbox::root()?, &id, db.get_connection(), &deck, &cards)
+            .map(|added| SuccessResponse::new("Flashcards added successfully".into(), added))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn discard_flashcard_draft(id: String) -> Result<SuccessResponse<String>, ErrorResponse> {
+    inbox::root()
+        .and_then(|root| inbox::remove::<CardSet<Flashcard>>(&root, &id))
+        .map(|_| SuccessResponse::new("Flashcard draft discarded".into(), id))
+        .map_err(ErrorResponse::new)
+}
+
+/// `cards` are the ones the user kept, with the code as plain text.
+#[tauri::command]
+pub async fn accept_code_card_draft(
+    state: State<'_, AppState>,
+    id: String,
+    deck: DeckChoice,
+    cards: Vec<CodeCard>,
+) -> Result<SuccessResponse<AddedCards>, ErrorResponse> {
+    run_db_operation(&state.db, move |db| {
+        card_inbox::accept(&inbox::root()?, &id, db.get_connection(), &deck, &cards)
+            .map(|added| SuccessResponse::new("Code cards added successfully".into(), added))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn discard_code_card_draft(id: String) -> Result<SuccessResponse<String>, ErrorResponse> {
+    inbox::root()
+        .and_then(|root| inbox::remove::<CardSet<CodeCard>>(&root, &id))
+        .map(|_| SuccessResponse::new("Code card draft discarded".into(), id))
         .map_err(ErrorResponse::new)
 }
 

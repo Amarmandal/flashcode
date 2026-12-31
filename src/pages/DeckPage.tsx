@@ -6,6 +6,7 @@ import { IconPlus } from '@tabler/icons-react';
 import { useEffect, useState, useRef } from 'react';
 import { DeckList } from '../components/deck/DeckList';
 import { DeckForm } from '../components/deck/DeckForm';
+import { CodeCardInbox } from '../components/flashcard/CodeCardInbox';
 import { Deck as DeckType, DeckWithCount } from '../types/deck';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { SuccessApiResponse } from '../types/successApiResponse';
@@ -18,18 +19,20 @@ export default function Deck() {
   const [error, setError] = useState<string | null>(null);
   const [editingDeck, setEditingDeck] = useState<DeckType | null>(null);
   const [activePage, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const isFirstRender = useRef(true);
-  const prevDepsRef = useRef({ activePage, decksLength: decks.length });
+  const prevDepsRef = useRef({ activePage, decksLength: decks.length, refreshKey });
 
   useEffect(() => {
     const fetchDecks = async () => {
       const shouldFetch =
         isFirstRender.current ||
         prevDepsRef.current.activePage !== activePage ||
-        prevDepsRef.current.decksLength !== decks.length;
+        prevDepsRef.current.decksLength !== decks.length ||
+        prevDepsRef.current.refreshKey !== refreshKey;
 
-      prevDepsRef.current = { activePage, decksLength: decks.length };
+      prevDepsRef.current = { activePage, decksLength: decks.length, refreshKey };
 
       if (isFirstRender.current) {
         isFirstRender.current = false;
@@ -61,7 +64,7 @@ export default function Deck() {
     };
 
     fetchDecks();
-  }, [activePage, setPage, decks.length]);
+  }, [activePage, setPage, decks.length, refreshKey]);
 
   // Handle deck creation
   const handleCreate = async (name: string) => {
@@ -167,6 +170,8 @@ export default function Deck() {
             New deck
           </Button>
 } />
+
+        <CodeCardInbox onCardsAdded={() => setRefreshKey((key) => key + 1)} />
 
         <Box style={{ minHeight: '60vh' }}>
           {decks.length === 0 ? (
