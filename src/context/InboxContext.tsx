@@ -26,10 +26,34 @@ export const questionCount = (quiz: CreateQuizPayload): string =>
 
 export const cardCount = (count: number): string => `${count} ${count === 1 ? 'card' : 'cards'}`;
 
-const describeCards =
-  (page: string) =>
-  <T,>({ deckName, cards }: CardSet<T>): string =>
-    `${deckName} (${cardCount(cards.length)}) is waiting on the ${page} page.`;
+/** One message however many drafts arrived, because an AI app can send a lot of them at once. */
+export const describeArrivals = ({
+  quizzes,
+  flashcards,
+  codeCards,
+}: Inbox): { title: string; message: string } | null => {
+  const cardSet = <T,>({ content: { deckName, cards } }: Draft<CardSet<T>>): string =>
+    `${deckName} (${cardCount(cards.length)})`;
+  const arrivals = [
+    ...quizzes.map(({ content }) => ({
+      kind: 'quiz',
+      page: 'Quizzes',
+      name: `${content.title} (${questionCount(content)})`,
+    })),
+    ...flashcards.map((draft) => ({ kind: 'flashcards', page: 'Flashcards', name: cardSet(draft) })),
+    ...codeCards.map((draft) => ({ kind: 'code cards', page: 'Code decks', name: cardSet(draft) })),
+  ];
+
+  if (arrivals.length === 0) return null;
+  if (arrivals.length === 1) {
+    const [{ kind, page, name }] = arrivals;
+    return { title: `New ${kind} to review`, message: `${name} is waiting on the ${page} page.` };
+  }
+
+  const pages = [...new Set(arrivals.map(({ page }) => page))];
+  const counts = pages.map((page) => `${arrivals.filter((item) => item.page === page).length} on the ${page} page`);
+  return { title: `${arrivals.length} new items to review`, message: `${counts.join(', ')}.` };
+};
 
 const draftIds = ({ quizzes, flashcards, codeCards }: Inbox): string =>
   [...quizzes, ...flashcards, ...codeCards].map((draft) => draft.id).join();
@@ -38,26 +62,24 @@ export const InboxProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [inbox, setInbox] = useState<Inbox>(EMPTY_INBOX);
   const announcedIds = useRef(new Set<string>());
 
-  const announce = useCallback(<T,>(drafts: Draft<T>[], title: string, describe: (content: T) => string) => {
-    drafts
-      .filter((draft) => !announcedIds.current.has(draft.id))
-      .forEach((draft) => {
-        announcedIds.current.add(draft.id);
-        notifications.show({ title, message: describe(draft.content), color: 'teal' });
-      });
+  const announce = useCallback(({ quizzes, flashcards, codeCards }: Inbox) => {
+    const isNew = ({ id }: { id: string }): boolean => !announcedIds.current.has(id);
+    const arrived: Inbox = {
+      quizzes: quizzes.filter(isNew),
+      flashcards: flashcards.filter(isNew),
+      codeCards: codeCards.filter(isNew),
+    };
+    const arrivals = describeArrivals(arrived);
+    if (!arrivals) return;
+
+    [...arrived.quizzes, ...arrived.flashcards, ...arrived.codeCards].forEach(({ id }) => announcedIds.current.add(id));
+    notifications.show({ ...arrivals, color: 'teal' });
   }, []);
 
   const refresh = useCallback(async () => {
     try {
       const { data: next } = await invoke<SuccessApiResponse<Inbox>>('get_inbox');
-
-      announce(
-        next.quizzes,
-        'New quiz to review',
-        (quiz) => `${quiz.title} (${questionCount(quiz)}) is waiting on the Quizzes page.`
-      );
-      announce(next.flashcards, 'New flashcards to review', describeCards('Flashcards'));
-      announce(next.codeCards, 'New code cards to review', describeCards('Code decks'));
+      announce(next);
 
       // Keep the same object when nothing changed, so regular checks do not re-render the app
       setInbox((prev) => (draftIds(prev) === draftIds(next) ? prev : next));
