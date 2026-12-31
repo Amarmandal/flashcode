@@ -1,35 +1,35 @@
 {
-  "version": "0.3.7",
+  "version": "0.3.8",
   "notes": "",
-  "pub_date": "2026-12-31T08:46:34.141Z",
+  "pub_date": "2026-12-31T10:10:12.674Z",
   "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOG0zdUVDV2lUdXcvWXRNZDJ3SWZaUFBONmZXdU5zNThlK0RQREdjWktCK0Z3VHV0SDVjaDg0ZXk3SEtvb0xXaldDZTl6eTN5RWxCTVljQWRYYVJ6WWdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzExNzQzCWZpbGU6Rmxhc2ggQ29kZV8wLjMuOF94NjRfZW4tVVMubXNpCldjMmEzek9OS0xmTTVpSVhHTmVoNkswY05zS3VlNXNRMkxQczVJaHhNc2xtQ3VweVdha2QwdDJ1NHFzUlVvRy95N0dCZGVrMERoU0c0UWI4SEc4dURnPT0K",
+      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.8_x64_en-US.msi"
+    },
+    "windows-x86_64-msi": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOG0zdUVDV2lUdXcvWXRNZDJ3SWZaUFBONmZXdU5zNThlK0RQREdjWktCK0Z3VHV0SDVjaDg0ZXk3SEtvb0xXaldDZTl6eTN5RWxCTVljQWRYYVJ6WWdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzExNzQzCWZpbGU6Rmxhc2ggQ29kZV8wLjMuOF94NjRfZW4tVVMubXNpCldjMmEzek9OS0xmTTVpSVhHTmVoNkswY05zS3VlNXNRMkxQczVJaHhNc2xtQ3VweVdha2QwdDJ1NHFzUlVvRy95N0dCZGVrMERoU0c0UWI4SEc4dURnPT0K",
+      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.8_x64_en-US.msi"
+    },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOGtvUkxVcFVwMXpXMFFBQ2tTQXk4L0NFUllsNUhENHBYV0MwNWpucHRSa0c5c0ZjZVJqcXRRSDN0MFM3YWR0RXhTazdUbFJPY051TnBmVWZyU09wSXdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzA2NzQzCWZpbGU6Rmxhc2ggQ29kZV8wLjMuN19hbWQ2NC5BcHBJbWFnZQprRE5sUWQxUWU2WGIxd1FsSVBPVGhIWUIyRUREbktCUmFPUStiQXdLdXh4c2hvS25LdDhFcXNJY0dtK1VLOHcyYytGOVVac1NRdlBTWXhKU0FpenVCdz09Cg==",
-      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.7_amd64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOGlScWpobUZLYzlWN01CNzd4R3NwY0FFNGw1Z1liUjA3bkY0MEpDdFZNcTJsMTFpaEpnbnFxTnRNWjZ1bmYvb0d5RHNHUVljMWU1dzhCZS9MaEhqU0FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzExNzYyCWZpbGU6Rmxhc2ggQ29kZV8wLjMuOF9hbWQ2NC5BcHBJbWFnZQowRXVEaU45TUhVd1VXM2s2WTNUZG0rb0pQTVROSU5sUHAwdUpPYTJ2MWpCNTBSb2JNemlQaUZHMmQvWjZ6b3JNNkJaSGhzbEtmWXpZb2lmNUxDV3FBZz09Cg==",
+      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.8_amd64.AppImage"
     },
     "linux-x86_64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOGtvUkxVcFVwMXpXMFFBQ2tTQXk4L0NFUllsNUhENHBYV0MwNWpucHRSa0c5c0ZjZVJqcXRRSDN0MFM3YWR0RXhTazdUbFJPY051TnBmVWZyU09wSXdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzA2NzQzCWZpbGU6Rmxhc2ggQ29kZV8wLjMuN19hbWQ2NC5BcHBJbWFnZQprRE5sUWQxUWU2WGIxd1FsSVBPVGhIWUIyRUREbktCUmFPUStiQXdLdXh4c2hvS25LdDhFcXNJY0dtK1VLOHcyYytGOVVac1NRdlBTWXhKU0FpenVCdz09Cg==",
-      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.7_amd64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOGlScWpobUZLYzlWN01CNzd4R3NwY0FFNGw1Z1liUjA3bkY0MEpDdFZNcTJsMTFpaEpnbnFxTnRNWjZ1bmYvb0d5RHNHUVljMWU1dzhCZS9MaEhqU0FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzExNzYyCWZpbGU6Rmxhc2ggQ29kZV8wLjMuOF9hbWQ2NC5BcHBJbWFnZQowRXVEaU45TUhVd1VXM2s2WTNUZG0rb0pQTVROSU5sUHAwdUpPYTJ2MWpCNTBSb2JNemlQaUZHMmQvWjZ6b3JNNkJaSGhzbEtmWXpZb2lmNUxDV3FBZz09Cg==",
+      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.8_amd64.AppImage"
     },
     "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOHJMMU9jQ1drNzljZjdtWVNka3lFOVZWNnIzeWxMT3pMWXRZWDdCUzJja0lSSzc2Ulo3ZmVRQjdsdGdDRkhLMmVOMVM3cFk2cHFKMElDWmQvdU44a3dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzA2NzQzCWZpbGU6Rmxhc2ggQ29kZV8wLjMuN19hbWQ2NC5kZWIKM2treDd3akpBUnRMbkVqOXBCUm01dVJRcElwSFdHcjdRM0tzZXord0xNM0hEVjk4a0JBR1lnYlV4dC81K05QSXc5T2RoaVErV0dCQmJ2UFdUODl6QXc9PQo=",
-      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.7_amd64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOHNwa0htdit0WUZOK05uRS96UEdtNHhuNi82SnlEQ2ZIM1VQR3kzU1RJOTFuRFFRbFFGcFd2M2szaUtGN0FuL0s0ZWtVL2EvMVFTR3NpL2g4a2FuYXd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzExNzYyCWZpbGU6Rmxhc2ggQ29kZV8wLjMuOF9hbWQ2NC5kZWIKaERxc2F6Q0VVOHY2dDVWN0tTK1BFRVIrV3NKQ1VKV3NYVXh2bVloSEJqWjBHYXB0RVBxVC9sMHBWL1hON3AwdWtnZENKWVFQM1JUMnhKVEd0MWhCQXc9PQo=",
+      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.8_amd64.deb"
     },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOHFiUEt6VkdDTWtIU0k4M3I1V3h2aXJlQWpYWHdNV1V4cGpwdE8xV3gxekt4akFiUHF2SnhNMXBuNUlxdkI4VmFnbWRMdDE1THhDYVQ1UFpEUjN3cEFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzA2NzYzCWZpbGU6Rmxhc2ggQ29kZS5hcHAudGFyLmd6CndKZGswUUdiNlAxeE5DL2hxNTFMeWFQTmFld1dzWXd2cDN5RE1wRGhuekFmUUpBT0g3QkdhMUpQU3pqelpKU25LcEVxdDZKd2Y5dHJLd2JiWHRaYkN3PT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOHNOQTM0dWZjbFBTNmpiMWhXWUg5WkFrdndpcDl5dVFrWWxIbDMwWkNGYVQwMzI0QStPUW5tM0FBUzc0Mzc4RW5haTREa0JVY3lCaU5NeFR0ZThTbUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzExODA3CWZpbGU6Rmxhc2ggQ29kZS5hcHAudGFyLmd6Cmc4enFwYVdzMTM2eFFPYkdFVEE2cDRWRlQ1WUVpb1BES3N0cjgvR2NkZzl5aStQWHBoTDRFNFZhVE5xMkFvRmFaR2hTK09VQUhFU2JCSy9XaE8xcURnPT0K",
       "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_aarch64.app.tar.gz"
     },
     "darwin-aarch64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOHFiUEt6VkdDTWtIU0k4M3I1V3h2aXJlQWpYWHdNV1V4cGpwdE8xV3gxekt4akFiUHF2SnhNMXBuNUlxdkI4VmFnbWRMdDE1THhDYVQ1UFpEUjN3cEFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzA2NzYzCWZpbGU6Rmxhc2ggQ29kZS5hcHAudGFyLmd6CndKZGswUUdiNlAxeE5DL2hxNTFMeWFQTmFld1dzWXd2cDN5RE1wRGhuekFmUUpBT0g3QkdhMUpQU3pqelpKU25LcEVxdDZKd2Y5dHJLd2JiWHRaYkN3PT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOHNOQTM0dWZjbFBTNmpiMWhXWUg5WkFrdndpcDl5dVFrWWxIbDMwWkNGYVQwMzI0QStPUW5tM0FBUzc0Mzc4RW5haTREa0JVY3lCaU5NeFR0ZThTbUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzExODA3CWZpbGU6Rmxhc2ggQ29kZS5hcHAudGFyLmd6Cmc4enFwYVdzMTM2eFFPYkdFVEE2cDRWRlQ1WUVpb1BES3N0cjgvR2NkZzl5aStQWHBoTDRFNFZhVE5xMkFvRmFaR2hTK09VQUhFU2JCSy9XaE8xcURnPT0K",
       "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_aarch64.app.tar.gz"
-    },
-    "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOHU5ZU5NcDlsT0NLUmc0Z1Uva1R0ZUN6eCtwMWRTU0luMHA2blhkQm1tZnljTUJZU3gybktOYTlYZEV3ZkR3b2prMkNsQ0k1dXRORzVpcEpxRHB3dndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzA2NzkwCWZpbGU6Rmxhc2ggQ29kZV8wLjMuN194NjRfZW4tVVMubXNpCmxXZEF1M3B5L0ZVSlhINlZIbE9sMUsrMnpqTG5TYWpYZjFEOGJWM2V2TTlTUjNEOXdkSHd3VVVOaEh0N2o4YTRzOHdFSU50NjVXYWNUazI5N0JkZEFRPT0K",
-      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.7_x64_en-US.msi"
-    },
-    "windows-x86_64-msi": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWHAyeFR3WEJiOHU5ZU5NcDlsT0NLUmc0Z1Uva1R0ZUN6eCtwMWRTU0luMHA2blhkQm1tZnljTUJZU3gybktOYTlYZEV3ZkR3b2prMkNsQ0k1dXRORzVpcEpxRHB3dndNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzA2NzkwCWZpbGU6Rmxhc2ggQ29kZV8wLjMuN194NjRfZW4tVVMubXNpCmxXZEF1M3B5L0ZVSlhINlZIbE9sMUsrMnpqTG5TYWpYZjFEOGJWM2V2TTlTUjNEOXdkSHd3VVVOaEh0N2o4YTRzOHdFSU50NjVXYWNUazI5N0JkZEFRPT0K",
-      "url": "https://github.com/Amarmandal/flashcode/releases/latest/download/Flash.Code_0.3.7_x64_en-US.msi"
     }
   }
 }
