@@ -33,31 +33,63 @@ function inlineToHtml(text: string): string {
   return html + escapeHtml(text.slice(cursor));
 }
 
+interface List {
+  tag: 'ul' | 'ol';
+  /** Of its latest item, in spaces. */
+  indent: number;
+  items: { text: string; lists: List[] }[];
+}
+
+/** Less than this is a badly aligned item of the same list, e.g. " 9." above "10.". */
+const NESTED_INDENT = 2;
+
+const listToHtml = ({ tag, items }: List): string =>
+  `<${tag}>${items
+    .map(({ text, lists }) => `<li>${inlineToHtml(text)}${lists.map(listToHtml).join('')}</li>`)
+    .join('')}</${tag}>`;
+
 function blocksToHtml(text: string): string {
   let html = '';
   let paragraph: string[] = [];
-  let list = null as { tag: 'ul' | 'ol'; items: string[] } | null;
+  /** The list being read, from the outermost to the innermost level. */
+  let levels: List[] = [];
 
   const flush = () => {
     if (paragraph.length > 0) html += `<p>${inlineToHtml(paragraph.join('\n'))}</p>`;
-    if (list) html += `<${list.tag}>${list.items.map((item) => `<li>${inlineToHtml(item)}</li>`).join('')}</${list.tag}>`;
+    if (levels.length > 0) html += listToHtml(levels[0]);
     paragraph = [];
-    list = null;
+    levels = [];
+  };
+
+  const addItem = (tag: List['tag'], indent: number, itemText: string) => {
+    const isInside = (level?: List): boolean => level !== undefined && indent >= level.indent + NESTED_INDENT;
+
+    while (levels.length > 1 && !isInside(levels[levels.length - 2])) levels.pop();
+    const current = levels[levels.length - 1];
+    if (current?.tag === tag && !isInside(current)) {
+      current.items.push({ text: itemText, lists: [] });
+      current.indent = indent;
+      return;
+    }
+
+    // A new list: inside the latest item, or next to the current list if only the kind differs
+    if (!isInside(current)) {
+      if (levels.length > 1) levels.pop();
+      else flush();
+    }
+    const list: List = { tag, indent, items: [{ text: itemText, lists: [] }] };
+    levels[levels.length - 1]?.items.slice(-1)[0].lists.push(list);
+    levels.push(list);
   };
 
   for (const line of text.split('\n')) {
-    const item = /^\s*(?:([-*])|\d+[.)])\s+(.+)$/.exec(line);
+    const item = /^(\s*)(?:([-*])|\d+[.)])\s+(.+)$/.exec(line);
     if (item) {
-      const tag = item[1] ? 'ul' : 'ol';
-      if (list?.tag !== tag) {
-        flush();
-        list = { tag, items: [] };
-      }
-      list.items.push(item[2]);
+      addItem(item[2] ? 'ul' : 'ol', item[1].replace(/\t/g, '    ').length, item[3]);
     } else if (line.trim()) {
-      if (list) flush();
+      if (levels.length > 0) flush();
       paragraph.push(line);
-    } else if (!list) {
+    } else if (levels.length === 0) {
       flush();
     }
   }

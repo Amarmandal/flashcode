@@ -5,7 +5,7 @@ import { cardCode, cardFrontText, cardTextToHtml } from '../cardText';
 
 describe('cardTextToHtml', () => {
   it('never lets HTML through', () => {
-    const attacks = ['<img src=x onerror=alert(1)>', '`<script>x</script>`', '**<b onclick="x">**', '```\n</code><script>x\n```', '- <svg onload=x>', '$<img src=x onerror=x>$'];
+    const attacks = ['<img src=x onerror=alert(1)>', '`<script>x</script>`', '**<b onclick="x">**', '```\n</code><script>x\n```', '- <svg onload=x>', '- a\n  - <svg onload=x>', '$<img src=x onerror=x>$'];
     for (const attack of attacks) {
       const shown = document.createElement('div');
       shown.innerHTML = renderMathInHtml(cardTextToHtml(attack));
@@ -17,6 +17,27 @@ describe('cardTextToHtml', () => {
     expect(cardTextToHtml('Use **`append`**:\n- one\n- two\n\n1. first\n2. second')).toBe(
       '<p>Use <strong><code>append</code></strong>:</p><ul><li>one</li><li>two</li></ul><ol><li>first</li><li>second</li></ol>'
     );
+  });
+
+  it('keeps nested lists nested', () => {
+    const cases: [string, string][] = [
+      // Two, three or four spaces, or a tab
+      ...['  ', '   ', '    ', '\t'].map((indent): [string, string] => [
+        `1. a\n${indent}- x\n${indent}- y\n2. b`,
+        '<ol><li>a<ul><li>x</li><li>y</li></ul></li><li>b</li></ol>',
+      ]),
+      ['- a\n  - b\n    - c\n  - d\n- e', '<ul><li>a<ul><li>b<ul><li>c</li></ul></li><li>d</li></ul></li><li>e</li></ul>'],
+      ['- a\n    - b\n  - c', '<ul><li>a<ul><li>b</li><li>c</li></ul></li></ul>'],
+      ['- a\n  - b\n    - c\nend', '<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul><p>end</p>'],
+      // A different kind of list on the same level
+      ['- a\n  - b\n  1. c\n- d', '<ul><li>a<ul><li>b</li></ul><ol><li>c</li></ol></li><li>d</li></ul>'],
+      ['p\n- a\n1. b', '<p>p</p><ul><li>a</li></ul><ol><li>b</li></ol>'],
+      // Not nested: a whole list that is indented, and numbers aligned on the right
+      ['  - a\n  - b\n- c', '<ul><li>a</li><li>b</li><li>c</li></ul>'],
+      [' 9. a\n10. b\n 11. c', '<ol><li>a</li><li>b</li><li>c</li></ol>'],
+      ['- a\n\n  - **b**\n\n- `c`', '<ul><li>a<ul><li><strong>b</strong></li></ul></li><li><code>c</code></li></ul>'],
+    ];
+    for (const [text, html] of cases) expect(cardTextToHtml(text)).toBe(html);
   });
 
   it('keeps code blocks exactly as written', () => {
