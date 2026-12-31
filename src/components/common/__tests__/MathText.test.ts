@@ -67,4 +67,30 @@ describe('MathText parsing and HTML rendering', () => {
       { value: 'O(1)', isMath: true, display: false },
     ]);
   });
+
+  it('leaves variables, prices and templates alone', () => {
+    const texts = [
+      'What do $HOME and $PATH hold?', 'echo $HOME:$PATH', 'cd $HOME/$USER', '$a+$b, $a.$b, $x=$y;$z=1', '"$a" and "$b"',
+      'It costs $5 or $10.', '$5-$10, $5,$10', 'US$5 and US$10', '5$ or 10$', '${a}-${b} and ${c}', "$('#a') and $('#b')",
+      'What do $? and $! mean?', '$(pwd) and $(ls)', 'if ($a && $b)', 'Only $HOME', '$x\n$',
+    ];
+    for (const text of texts) expect(parseMathText(text)).toEqual([{ value: text, isMath: false }]);
+  });
+
+  it('finds math next to letters, brackets, prices and variables', () => {
+    const cases: [string, string[]][] = [
+      ['the $n$th item, $k$-th, ($i$), "$j$"', ['n', 'k', 'i', 'j']],
+      ['$f$(x) and $O(n)$.', ['f', 'O(n)']],
+      ['$ x + 1 $ and $5$', [' x + 1 ', '5']],
+      ['It costs $5 for $n$ items', ['n']],
+      ['$HOME is found in $O(1)$', ['O(1)']],
+      ['$$a$$ then $b$, \\(c\\) and \\[d\\]', ['a', 'b', 'c', 'd']],
+      ['时间$O(n)$，空间$O(1)$', ['O(n)', 'O(1)']],
+      ['${n \\choose k}$ and $\\{1, 2\\}$', ['{n \\choose k}', '\\{1, 2\\}']],
+    ];
+    for (const [text, math] of cases) {
+      const found = parseMathText(text).filter((segment) => segment.isMath);
+      expect(found.map((segment) => segment.value)).toEqual(math);
+    }
+  });
 });

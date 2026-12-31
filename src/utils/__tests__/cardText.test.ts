@@ -32,6 +32,10 @@ describe('cardTextToHtml', () => {
     expect(rendered).toContain('<code>$HOME</code>');
   });
 
+  it('formats code and bold between variables', () => {
+    expect(cardTextToHtml('$HOME is **not** `$PATH`')).toBe('<p>$HOME is <strong>not</strong> <code>$PATH</code></p>');
+  });
+
   it('separates paragraphs but keeps single line breaks', () => {
     expect(cardTextToHtml('a\nb\r\n\r\nc')).toBe('<p>a\nb</p><p>c</p>');
   });

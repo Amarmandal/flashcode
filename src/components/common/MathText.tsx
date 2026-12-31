@@ -1,6 +1,7 @@
 import React from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { MATH_PATTERN } from '../../utils/mathPattern';
 import './MathText.css';
 
 interface MathTextProps {
@@ -19,9 +20,6 @@ interface TextSegment {
   display?: boolean;
 }
 
-/** Only marked math is rendered: $...$, \(...\), $$...$$ or \[...\]. Unmarked text may be code. */
-const mathPattern = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
-
 const SKIP_HTML_TAGS = new Set(['CODE', 'PRE', 'SCRIPT', 'STYLE', 'TEXTAREA']);
 const HTML_TAG_PATTERN = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i;
 
@@ -35,14 +33,14 @@ function escapeHtml(text: string): string {
 export function parseMathText(text: string): TextSegment[] {
   const segments: TextSegment[] = [];
   let cursor = 0;
-  mathPattern.lastIndex = 0;
-  let match: RegExpExecArray | null;
 
-  while ((match = mathPattern.exec(text)) !== null) {
+  for (const match of text.matchAll(new RegExp(MATH_PATTERN, 'g'))) {
+    const [marked] = match;
     if (match.index > cursor) segments.push({ value: text.slice(cursor, match.index), isMath: false });
-    const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
-    segments.push({ value, isMath: true, display: Boolean(match[1] || match[4]) });
-    cursor = match.index + match[0].length;
+    const display = marked.startsWith('$$') || marked.startsWith('\\[');
+    const markLength = marked.startsWith('$') && !display ? 1 : 2;
+    segments.push({ value: marked.slice(markLength, -markLength), isMath: true, display });
+    cursor = match.index + marked.length;
   }
 
   if (cursor < text.length) segments.push({ value: text.slice(cursor), isMath: false });
