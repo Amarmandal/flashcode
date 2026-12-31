@@ -157,10 +157,10 @@ export const TakeQuizPage: React.FC = () => {
           <Progress value={progress} size="sm" radius="xl" />
         </Box>
 
-        <Card shadow="lg" padding="xl" radius="md" withBorder>
+        <Card shadow="lg" padding="xl" radius="md" withBorder style={{ overflowWrap: 'anywhere' }}>
           <Stack gap="xl">
             <Box>
-              <Text size="lg" fw={600} mb="xs">
+              <Text size="lg" fw={600} mb="xs" style={{ whiteSpace: 'pre-wrap' }}>
                 <MathText text={currentQuestion.questionText} />
               </Text>
               <Text size="xs" c="dimmed">
@@ -209,13 +209,13 @@ export const TakeQuizPage: React.FC = () => {
                     }}
                   >
                     <Group justify="space-between" wrap="nowrap">
-                      <Group gap="md">
+                      <Group gap="md" wrap="nowrap">
                         {currentQuestion.questionType === 'single-choice' ? (
                           <Radio checked={isSelected} readOnly tabIndex={-1} aria-hidden="true" />
                         ) : (
                           <Checkbox checked={isSelected} readOnly tabIndex={-1} aria-hidden="true" />
                         )}
-                        <Text size="md"><MathText text={option.optionText} /></Text>
+                        <Text size="md" style={{ whiteSpace: 'pre-wrap' }}><MathText text={option.optionText} /></Text>
                       </Group>
 
                       {showFeedback && option.isCorrect && (
