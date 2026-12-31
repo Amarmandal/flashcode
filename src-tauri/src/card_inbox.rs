@@ -32,6 +32,14 @@ pub trait Card: Serialize + DeserializeOwned {
     fn insert(&self, conn: &Connection, deck_id: i64) -> Result<(), String>;
 }
 
+/// Whether nothing is left without Markdown fences, which the app removes: a lone "```python\n```" is a blank card.
+fn is_blank(text: &str) -> bool {
+    text.lines().map(str::trim).all(|line| {
+        // "```print(1)```" is not a fence, because it has text and then more backticks.
+        line.is_empty() || line.starts_with("```") && !line.trim_start_matches('`').contains('`')
+    })
+}
+
 /// In a draft, the back is the AI app's text. The app turns it into HTML when saving.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Flashcard {
@@ -53,7 +61,7 @@ impl Card for Flashcard {
     }
 
     fn problems(&self) -> Vec<String> {
-        if self.back.trim().is_empty() { vec!["has no back".to_string()] } else { Vec::new() }
+        if is_blank(&self.back) { vec!["has no back".to_string()] } else { Vec::new() }
     }
 
     fn create_deck(conn: &Connection, name: &str) -> Result<i64, String> {
@@ -87,7 +95,7 @@ impl Card for CodeCard {
 
     fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
-        if self.code.trim().is_empty() {
+        if is_blank(&self.code) {
             problems.push("has no code".to_string());
         }
         if !LANGUAGES.contains(&self.language.as_str()) {
@@ -322,6 +330,22 @@ mod tests {
         assert!(set(vec![code_card("a")]).validate().is_ok());
         let bad = set(vec![CodeCard { front: "a".into(), code: "\n".into(), language: "cobol".into() }]);
         assert_eq!(bad.validate().unwrap_err().len(), 2);
+    }
+
+    #[test]
+    fn an_empty_code_block_is_not_an_answer() {
+        for text in ["```python\n```", "```\n\n  \n```\n", "\n  ```c++\r\n  ```", "```", "``````", "````js\n````"] {
+            let mut card = code_card("a");
+            card.code = text.into();
+            assert_eq!(set(vec![card]).validate().unwrap_err(), ["Card 1 has no code."], "{text:?}");
+            let card = Flashcard { front: "a".into(), back: text.into() };
+            assert_eq!(set(vec![card]).validate().unwrap_err(), ["Card 1 has no back."], "{text:?}");
+        }
+        for text in ["```python\nx = 1\n```", "```\n# TODO\n```", "}", "``", "```print(1)```", "Use:\n```\n```"] {
+            let mut card = code_card("a");
+            card.code = text.into();
+            assert!(set(vec![card]).validate().is_ok(), "{text:?}");
+        }
     }
 
     #[test]
