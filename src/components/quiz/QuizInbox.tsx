@@ -28,7 +28,7 @@ export const QuizInbox: React.FC<QuizInboxProps> = ({ onQuizAdded }) => {
 
           {quiz.questions.map((question, index) => (
             <Stack key={index} gap="xs">
-              <Text fw={600}>
+              <Text fw={600} style={{ whiteSpace: 'pre-wrap' }}>
                 {index + 1}. <MathText text={question.questionText} />
               </Text>
               {question.questionType === 'multiple-choice' && (
@@ -41,7 +41,7 @@ export const QuizInbox: React.FC<QuizInboxProps> = ({ onQuizAdded }) => {
                   <Box w={18} flex="none" pt={2} lh={0} c="teal">
                     {option.isCorrect && <IconCheck size={16} aria-label="Correct answer" />}
                   </Box>
-                  <Text size="sm" fw={option.isCorrect ? 600 : 400}>
+                  <Text size="sm" fw={option.isCorrect ? 600 : 400} style={{ whiteSpace: 'pre-wrap' }}>
                     <MathText text={option.optionText} />
                   </Text>
                 </Group>
