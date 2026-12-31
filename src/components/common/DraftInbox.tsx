@@ -1,5 +1,5 @@
 import { ReactNode, useState } from 'react';
-import { Alert, Badge, Box, Button, Card, Divider, Group, Modal, ScrollArea, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Box, Button, Card, Divider, Group, Modal, Stack, Text } from '@mantine/core';
 import { IconAlertCircle, IconInbox } from '@tabler/icons-react';
 import { errorMessage } from '../../services/errorMessage';
 import { Draft } from '../../types/inbox';
@@ -131,7 +131,8 @@ export const DraftInbox = <T,>({ drafts, subject, describe, onDiscard, children 
         onClose={closeReview}
         title={reviewing && describe(reviewing.content).title}
         size="lg"
-        scrollAreaComponent={ScrollArea.Autosize}
+        // Content can hold very long words; code blocks scroll on their own
+        style={{ overflowWrap: 'anywhere' }}
       >
         {reviewing && (
           <Stack key={reviewing.id} gap="lg">
